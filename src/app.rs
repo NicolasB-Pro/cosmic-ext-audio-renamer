@@ -8,7 +8,7 @@ use crate::compat::{self, Report, Status};
 use crate::devices::{self, Device, Direction, Endpoint, Kind};
 use crate::fl;
 use crate::import::{self, FileReport, RuleReport, RuleStatus, Unsupported};
-use crate::rules::{self, BluetoothChange, FormFactor, Renames};
+use crate::rules::{self, AliasChange, FormFactor, Renames};
 use crate::system::{self, Scan};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
@@ -231,14 +231,15 @@ impl cosmic::Application for App {
                 let Some((renames, bluetooth, disable)) = self.changes() else {
                     return Task::none();
                 };
-                let (expected, rules_at_scan) = match &self.state {
-                    State::Done(scan, _) => (
-                        match &scan.devices {
-                            Ok(devices) => rules::targets(devices),
-                            Err(_) => Default::default(),
-                        },
-                        scan.rules_file.clone(),
-                    ),
+                let (expected, reconnect, rules_at_scan) = match &self.state {
+                    State::Done(scan, _) => match &scan.devices {
+                        Ok(devices) => (
+                            rules::targets(devices),
+                            rules::bluetooth_addresses(devices),
+                            scan.rules_file.clone(),
+                        ),
+                        Err(_) => (Default::default(), Vec::new(), scan.rules_file.clone()),
+                    },
                     _ => Default::default(),
                 };
                 self.apply_error = None;
@@ -246,6 +247,7 @@ impl cosmic::Application for App {
                 let apply = system::apply(
                     rules::render(&renames),
                     bluetooth,
+                    reconnect,
                     expected,
                     disable,
                     rules_at_scan,
@@ -376,7 +378,7 @@ impl App {
     }
 
     /// What "Apply" would do: renames, Bluetooth changes, files to disable.
-    fn changes(&self) -> Option<(Renames, Vec<BluetoothChange>, Vec<String>)> {
+    fn changes(&self) -> Option<(Renames, Vec<AliasChange>, Vec<String>)> {
         let State::Done(scan, _) = &self.state else {
             return None;
         };
@@ -411,7 +413,7 @@ impl App {
 
     /// The renames to write and the Bluetooth devices to update, when something
     /// changed and the rules file could be read.
-    fn pending(&self) -> Option<(Renames, Vec<BluetoothChange>)> {
+    fn pending(&self) -> Option<(Renames, Vec<AliasChange>)> {
         let State::Done(scan, edits) = &self.state else {
             return None;
         };
@@ -435,7 +437,7 @@ impl App {
         });
         let renames = rules::updated(saved, present);
         (renames != *saved).then(|| {
-            let bluetooth = rules::bluetooth_changes(devices, saved, &renames);
+            let bluetooth = rules::alias_changes(devices, saved, &renames);
             (renames, bluetooth)
         })
     }
@@ -715,7 +717,8 @@ fn incompatible(report: &Report) -> Element<'_, Message> {
             settings::section()
                 .add(check(fl!("check-pipewire"), report.pipewire))
                 .add(check(fl!("check-wireplumber"), report.wireplumber))
-                .add(check(fl!("check-bluez"), report.bluez)),
+                .add(check(fl!("check-bluez"), report.bluez))
+                .add(check(fl!("check-spa-json-dump"), report.spa_json_dump)),
         )
         .into()
 }
@@ -793,6 +796,7 @@ mod tests {
             pipewire: Status::Ok,
             wireplumber: Status::Ok,
             bluez: Status::Ok,
+            spa_json_dump: Status::Ok,
         }
     }
 
@@ -868,9 +872,9 @@ mod tests {
         let (_, bluetooth) = app.pending().unwrap();
         assert_eq!(
             bluetooth,
-            [BluetoothChange {
+            [AliasChange {
                 address: "00:11:22:33:44:55".into(),
-                alias: Some("Salon".into()),
+                alias: "Salon".into(),
             }]
         );
     }
@@ -970,6 +974,7 @@ mod tests {
                 pipewire: Status::Missing,
                 wireplumber: Status::TooOld(compat::Version(0, 4, 17)),
                 bluez: Status::Unreadable,
+                spa_json_dump: Status::Missing,
             },
             devices: Ok(Vec::new()),
             rules: Ok(Renames::new()),

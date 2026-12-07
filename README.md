@@ -10,7 +10,8 @@ Ce projet n'est pas une application officielle de COSMIC™ ni de System76.
 
 ### Pour utiliser l'application
 
-- **PipeWire**, en marche (le serveur de son de Pop!_OS depuis la 22.04), avec ses outils `pw-dump` et `spa-json-dump` (paquet `pipewire-bin`, installé avec PipeWire).
+- **PipeWire**, en marche (le serveur de son de Pop!_OS depuis la 22.04), avec son outil `pw-dump` (paquet `pipewire-bin`, installé avec PipeWire).
+- **`spa-json-dump`**, du même paquet, facultatif : sans lui, les fichiers de règles écrits à la main ne peuvent pas être importés.
 - **WirePlumber 0.5** ou plus récent.
 - **BlueZ**, facultatif : sans lui, les appareils Bluetooth ne sont pas listés.
 
@@ -67,7 +68,7 @@ Quand on clique sur « Appliquer » (et seulement à ce moment-là) :
 - elle écrit un seul fichier, `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf`, et ne touche à aucun autre ;
 - elle change l'alias BlueZ des appareils Bluetooth renommés (le nom de la sortie, sinon celui de l'entrée) ;
 - elle relance WirePlumber (`systemctl --user restart wireplumber`) : le son est coupé quelques secondes ;
-- elle reconnecte les appareils Bluetooth dont les règles ont changé ;
+- elle reconnecte les appareils Bluetooth présents, sans les déconnecter, dès que WirePlumber est prêt : leur son revient en quelques secondes. Si une étape Bluetooth échoue (appareil éteint entre-temps, reconnexion refusée), elle continue quand même, relance WirePlumber et affiche ce qui a échoué ;
 - si vous l'avez demandé dans la page « Fichiers existants », elle désactive vos fichiers de règles écrits à la main en les renommant en `.conf.bak` (WirePlumber les ignore alors). Elle ne les supprime jamais et ne change jamais leur contenu.
 
 Ce fichier est écrit en JSON strict (que WirePlumber accepte) : l'application le relit au démarrage. S'il a été modifié à la main et n'est plus lisible, « Appliquer » est désactivé. S'il a changé entre la recherche et « Appliquer » (modifié à la main ou par une autre fenêtre), rien n'est écrit : il faut cliquer sur « Actualiser ». Il est écrit dans un fichier temporaire, forcé sur le disque, puis renommé : jamais à moitié écrit.

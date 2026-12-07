@@ -13,6 +13,8 @@ pub struct Probes {
     pub wireplumber_version_output: Option<String>,
     /// The `org.bluez` name has an owner on the system D-Bus.
     pub bluez_on_dbus: bool,
+    /// `spa-json-dump` answered (it reads the rules files written by hand).
+    pub spa_json_dump: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -41,6 +43,8 @@ pub struct Report {
     pub wireplumber: Status,
     /// Not blocking: without BlueZ, only the Bluetooth devices are missing.
     pub bluez: Status,
+    /// Not blocking: without it, only the import of existing files is missing.
+    pub spa_json_dump: Status,
 }
 
 impl Report {
@@ -64,6 +68,7 @@ pub fn evaluate(probes: &Probes) -> Report {
         pipewire: present(probes.pipewire_running),
         wireplumber,
         bluez: present(probes.bluez_on_dbus),
+        spa_json_dump: present(probes.spa_json_dump),
     }
 }
 
@@ -89,6 +94,7 @@ mod tests {
                 "wireplumber\nCompiled with libwireplumber 0.5.12\nLinked with libwireplumber {version}\n"
             )),
             bluez_on_dbus: true,
+            spa_json_dump: true,
         }
     }
 
@@ -100,7 +106,8 @@ mod tests {
             Report {
                 pipewire: Status::Ok,
                 wireplumber: Status::Ok,
-                bluez: Status::Ok
+                bluez: Status::Ok,
+                spa_json_dump: Status::Ok,
             }
         );
         assert!(report.is_compatible());
@@ -151,6 +158,17 @@ mod tests {
         let report = evaluate(&probes);
         assert_eq!(report.pipewire, Status::Missing);
         assert!(!report.is_compatible());
+    }
+
+    #[test]
+    fn missing_spa_json_dump_is_still_compatible() {
+        let probes = Probes {
+            spa_json_dump: false,
+            ..wireplumber("0.5.12")
+        };
+        let report = evaluate(&probes);
+        assert_eq!(report.spa_json_dump, Status::Missing);
+        assert!(report.is_compatible());
     }
 
     #[test]
