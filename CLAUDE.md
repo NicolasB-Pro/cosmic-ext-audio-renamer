@@ -1,0 +1,175 @@
+# CLAUDE.md — cosmic-ext-audio-renamer
+
+Ce fichier guide Claude dans le projet. Il est lu au début de chaque session.
+On le met à jour à chaque décision prise. Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé par ce fichier.
+
+---
+
+## 1. Vision
+
+Une petite application de bureau, **pour le bureau COSMIC™** (Pop!_OS 24.04 et suivants), qui permet de **renommer les appareils audio** de manière visuelle : Bluetooth, USB, HDMI et carte son interne.
+
+Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 » deviennent « Enceintes », avec le type et l'icône d'une enceinte.
+
+### Ce que fait l'application
+
+1. Au démarrage, elle **vérifie la compatibilité** : PipeWire en marche, WirePlumber 0.5 ou plus récent, BlueZ (facultatif : sans lui, pas de Bluetooth).
+2. Elle **liste les appareils** par type, avec leurs sorties et leurs entrées.
+3. Pour chaque sortie ou entrée, on change le **nom** et le **type** (enceintes, casque, écran…), ce qui change l'icône. « Rétablir » remet les valeurs d'origine.
+4. « Appliquer » écrit **un seul fichier de règles** WirePlumber, qui appartient à l'application, met à jour l'**alias BlueZ** des appareils Bluetooth, relance WirePlumber et reconnecte les appareils Bluetooth.
+
+### Ce qu'elle ne fait pas
+
+- Elle ne touche à **aucun fichier système** et ne demande jamais `sudo`.
+- Elle ne modifie **pas les `nick`** (par exemple le nom de l'écran lu par le câble HDMI) : seulement le nom affiché (`description`), le type (`form-factor`) et l'icône (`icon-name`).
+- Elle ne gère pas PulseAudio : sur un système sans PipeWire, elle affiche ce qui manque.
+- Elle ne peut pas changer l'icône du panneau Bluetooth : elle vient de la classe que l'appareil annonce lui-même.
+
+### Nom et marque
+
+- La charte de la marque COSMIC™ demande aux applications tierces de ne pas laisser croire qu'elles sont officielles.
+- Paquet et binaire : **`cosmic-ext-audio-renamer`** (le préfixe conseillé aux applications tierces). App ID : **`co.scopa.AudioRenamer`**. Jamais de préfixe `cosmic-` seul, ni `com.system76.`.
+- On peut écrire « pour le bureau COSMIC™ » (avec le ™), jamais « application COSMIC » ni le logo.
+- Avant une publication, le dépôt prend le nom du paquet (`cosmic-ext-audio-renamer`).
+
+---
+
+## 2. Stack technique
+
+### Décidé
+
+| Domaine | Choix | Raison |
+|---|---|---|
+| Langage | **Rust** (édition 2024) | — |
+| Interface | **libcosmic**, fixé à un commit (dépendance git, fonctions par défaut + `wgpu`) | L'application ressemble aux autres apps COSMIC et suit le thème |
+| Lecture des appareils | **`pw-dump`** (JSON lu avec `serde` + `serde_json`) | Pas de C à compiler, code simple |
+| BlueZ (présence, alias, reconnexion) | **zbus** 5 (`default-features = false`, feature `tokio`) | D-Bus en Rust pur, déjà utilisé par COSMIC |
+| Relance de WirePlumber | `systemctl --user restart wireplumber` | Un seul appel |
+| Tâches en arrière-plan | **tokio** (feature `process`) | Exécuteur de libcosmic |
+| Textes de l'interface | **i18n-embed** + **i18n-embed-fl** (Fluent), comme le modèle officiel ; français seul pour l'instant, dans `i18n/fr/` | Ajouter une langue sans toucher au code |
+| Langue du code | **Anglais**. Les termes métier ont leur équivalent FR ↔ EN dans [GLOSSARY.md](GLOSSARY.md) | — |
+| Langue des commits, des branches et de l'interface | **Français** | — |
+| Format des règles | Fichier SPA-JSON de WirePlumber 0.5 : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Format de WirePlumber 0.5 ; le numéro 90 passe après les fichiers écrits à la main |
+
+### À décider (ne rien supposer, demander)
+
+| Sujet | Piste actuelle | Statut |
+|---|---|---|
+| Coverage | `cargo-llvm-cov`, seuil de 80 % comme pour Échelle | À décider |
+| Lecture des fichiers existants (import, incrément 4) | Lire le SPA-JSON : parseur écrit à la main ou crate | À décider |
+| Installation | `.desktop`, icône, `cargo install`, paquet `.deb` ou Flatpak | À décider |
+| Outil de tâches | `cargo` seul pour l'instant ; `just` (utilisé par les apps COSMIC) si les commandes se multiplient | À décider |
+
+---
+
+## 3. Règles de travail (obligatoires)
+
+### Incréments et branches
+
+- On avance par **petits incréments**.
+- Chaque incrément a **sa propre branche git** : `increment-<n>-<sujet>`. Même un changement de documentation passe par une branche, jamais par un commit direct sur `main`.
+- Une branche n'est mergée (`--no-ff`, message « Merge de l'incrément n : … ») que si :
+  1. Claude l'a testée (tests, `cargo fmt` et `cargo clippy` au vert, application lancée) ;
+  2. l'utilisateur a **explicitement confirmé** que le résultat lui convient.
+- Ne jamais merger sans cette confirmation. Ne jamais pousser sans accord explicite.
+- Un incrément mergé est déplacé dans [docs/HISTORIQUE.md](docs/HISTORIQUE.md), dans le commit de son merge.
+
+### Avant de coder
+
+- **Ne jamais écrire de code sans que l'utilisateur ait relu et validé la proposition.**
+  - D'abord : présenter l'approche, les fichiers touchés et des extraits de code.
+  - Ensuite : attendre le feu vert.
+  - Enfin : implémenter.
+- L'utilisateur se perfectionne en Rust : être prêt à expliquer clairement n'importe quel morceau de code (ownership, lifetimes, traits, async, gestion d'erreurs…), et les concepts de libcosmic et d'iced (modèle `Application`, `Message`, `update`, `view`, `Task`).
+- **Avant de modifier le système de l'utilisateur** (relancer WirePlumber, écrire dans `~/.config`, changer un alias Bluetooth) en dehors des tests de l'application, demander son accord : la relance de WirePlumber coupe le son quelques secondes.
+
+### Dépendances
+
+- **Ne jamais choisir une dépendance seul.**
+- Proposer 2 ou 3 options, avec leurs avantages et inconvénients, plus une recommandation. **L'utilisateur décide.**
+- Une fois la décision prise, la noter dans [DECISIONS.md](DECISIONS.md) et dans la section 2.
+- Une dépendance git (libcosmic) est toujours fixée à un commit (`rev`).
+
+### Doutes
+
+- **Ne jamais deviner ni interpréter.**
+- Au moindre doute, poser la question avant d'agir.
+
+---
+
+## 4. Qualité
+
+### Tests
+
+- Toute nouvelle fonctionnalité est testée.
+- **Un test doit pouvoir échouer si la fonctionnalité casse** : pas de test d'une constante comparée à son littéral ni d'un texte fixe.
+- **Les règles sont des fonctions pures**, testées par des tests unitaires (module `#[cfg(test)]` du fichier) : lecture de `pw-dump` (`devices.rs`), compatibilité (`compat.rs`), écriture des règles…
+- **Tout ce qui touche au système** (commandes, D-Bus, fichiers) est isolé dans `system.rs`, le plus mince possible. Il se vérifie en lançant l'application.
+- Les tests n'ont jamais besoin de PipeWire, de BlueZ, ni d'écrire dans `~/.config` : les données de test sont dans `tests/fixtures/`.
+- Les données de test sont **anonymisées** (adresses Bluetooth, numéros de série).
+
+### Linters et formatage
+
+- `cargo fmt` et `cargo clippy --all-targets -- -D warnings` sans aucun warning.
+- Les linters et les tests passent avant toute demande de merge.
+
+### Sécurité et données
+
+- L'application n'écrit **que son propre fichier de règles**. Elle ne modifie jamais un fichier qu'elle n'a pas créé (les fichiers existants sont seulement lus, à l'import, et supprimés seulement avec l'accord de l'utilisateur).
+- Un nom saisi est enregistré **sans les espaces de début et de fin**, et **échappé** dans le fichier de règles (guillemets, barres obliques inverses).
+- Les règles visent un appareil par son **nom technique** (`node.name`, `device.name`), jamais par son nom affiché.
+- Le fichier de règles est **écrit en entier à chaque fois** (fichier temporaire, puis renommage), jamais modifié morceau par morceau.
+
+### Style de code
+
+- Code **simple, lisible et efficace**.
+- Pas de fioriture, pas d'abstraction prématurée, pas d'improvisation.
+- Ne faire que ce que l'incrément demande, rien de plus.
+- Les textes de l'interface passent tous par `fl!()` et `i18n/fr/`.
+
+---
+
+## 5. Structure du dépôt
+
+```
+AudioRenamerCosmic/
+├── CLAUDE.md, GLOSSARY.md
+├── DECISIONS.md          # décisions datées (importé par CLAUDE.md)
+├── README.md             # installation, prérequis, toutes les commandes
+├── docs/
+│   └── HISTORIQUE.md     # incréments déjà mergés
+├── Cargo.toml, Cargo.lock, i18n.toml
+├── i18n/fr/              # textes de l'interface (Fluent)
+├── src/
+│   ├── main.rs           # lancement : langue, taille de la fenêtre
+│   ├── app.rs            # la fenêtre libcosmic : états, messages, vues
+│   ├── compat.rs         # compatibilité (pur, testé)
+│   ├── devices.rs        # lecture de pw-dump (pur, testé)
+│   ├── system.rs         # commandes et D-Bus (seul module qui touche au système)
+│   └── i18n.rs           # macro fl!()
+└── tests/fixtures/       # données de test anonymisées (pw-dump.json)
+```
+
+### Commandes
+
+- **Toutes les commandes sont documentées dans [README.md](README.md).**
+- **Ce README doit être maintenu strictement à jour** : toute commande ajoutée, modifiée ou supprimée y est reportée, dans le même commit.
+
+---
+
+## 6. Journal des décisions
+
+Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaque décision prise ajoute une ligne (date, sujet, choix, raison).
+
+@DECISIONS.md
+
+---
+
+## 7. Prochaines étapes
+
+L'incrément 1 est mergé : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+
+2. Incrément 2 : modifier le nom et le type d'une sortie ou d'une entrée ; écrire le fichier de règles ; relancer WirePlumber ; alias BlueZ et reconnexion des appareils Bluetooth ; « Rétablir ».
+3. Incrément 3 : afficher le nom d'origine de chaque appareil (avant renommage).
+4. Incrément 4 : importer les fichiers de règles existants (en signalant les règles orphelines), puis proposer de les supprimer.
+5. Incrément 5 : installation (fichier `.desktop`, icône, métadonnées), et choix du mode de distribution.
