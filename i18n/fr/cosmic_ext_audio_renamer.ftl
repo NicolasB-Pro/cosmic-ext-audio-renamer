@@ -77,3 +77,7 @@ disable-file = Désactiver ce fichier au prochain « Appliquer »
 disable-import-first = Importez d'abord ses règles
 disable-impossible = Impossible : une partie du fichier n'est pas prise en charge
 apply-disable = Fichiers désactivés (renommés en .conf.bak) : { $files }
+rules-changed = le fichier de règles de l'application a changé depuis la recherche (modifié à la main ou par une autre fenêtre) ; rien n'a été écrit. Cliquez sur « Actualiser ».
+disable-refused = { $name } ne peut pas être désactivé ; rien n'a été écrit.
+disable-missing = { $file } n'existe plus ; rien n'a été écrit.
+disable-exists = { $file } existe déjà ; rien n'a été écrit.

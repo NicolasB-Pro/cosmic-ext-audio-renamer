@@ -231,16 +231,25 @@ impl cosmic::Application for App {
                 let Some((renames, bluetooth, disable)) = self.changes() else {
                     return Task::none();
                 };
-                let expected = match &self.state {
-                    State::Done(scan, _) => match &scan.devices {
-                        Ok(devices) => rules::targets(devices),
-                        Err(_) => Default::default(),
-                    },
+                let (expected, rules_at_scan) = match &self.state {
+                    State::Done(scan, _) => (
+                        match &scan.devices {
+                            Ok(devices) => rules::targets(devices),
+                            Err(_) => Default::default(),
+                        },
+                        scan.rules_file.clone(),
+                    ),
                     _ => Default::default(),
                 };
                 self.apply_error = None;
                 self.state = State::Applying;
-                let apply = system::apply(rules::render(&renames), bluetooth, expected, disable);
+                let apply = system::apply(
+                    rules::render(&renames),
+                    bluetooth,
+                    expected,
+                    disable,
+                    rules_at_scan,
+                );
                 return Task::perform(apply, |r| cosmic::Action::App(Message::Applied(r)));
             }
             Message::Applied(result) => {
@@ -794,6 +803,7 @@ mod tests {
             rules,
             bluetooth_names: HashMap::from([("00:11:22:33:44:55".to_owned(), "SW-208".to_owned())]),
             existing: Vec::new(),
+            rules_file: None,
         }
     }
 
@@ -965,6 +975,7 @@ mod tests {
             rules: Ok(Renames::new()),
             bluetooth_names: HashMap::new(),
             existing: Vec::new(),
+            rules_file: None,
         };
         let _ = app.update(Message::Scanned(incompatible));
         let _ = app.view();
@@ -976,6 +987,7 @@ mod tests {
             rules: Ok(Renames::new()),
             bluetooth_names: HashMap::new(),
             existing: Vec::new(),
+            rules_file: None,
         };
         let _ = app.update(Message::Scanned(unreadable));
         let _ = app.view();
@@ -989,6 +1001,7 @@ mod tests {
             rules: Ok(Renames::new()),
             bluetooth_names: HashMap::new(),
             existing: Vec::new(),
+            rules_file: None,
         };
         let _ = app.update(Message::Scanned(without_bluez));
         let _ = app.view();

@@ -70,7 +70,7 @@ Quand on clique sur « Appliquer » (et seulement à ce moment-là) :
 - elle reconnecte les appareils Bluetooth dont les règles ont changé ;
 - si vous l'avez demandé dans la page « Fichiers existants », elle désactive vos fichiers de règles écrits à la main en les renommant en `.conf.bak` (WirePlumber les ignore alors). Elle ne les supprime jamais et ne change jamais leur contenu.
 
-Ce fichier est écrit en JSON strict (que WirePlumber accepte) : l'application le relit au démarrage. S'il a été modifié à la main et n'est plus lisible, « Appliquer » est désactivé.
+Ce fichier est écrit en JSON strict (que WirePlumber accepte) : l'application le relit au démarrage. S'il a été modifié à la main et n'est plus lisible, « Appliquer » est désactivé. S'il a changé entre la recherche et « Appliquer » (modifié à la main ou par une autre fenêtre), rien n'est écrit : il faut cliquer sur « Actualiser ». Il est écrit dans un fichier temporaire, forcé sur le disque, puis renommé : jamais à moitié écrit.
 
 Pour tout annuler : supprimer ce fichier, enlever `.bak` aux fichiers désactivés, puis relancer WirePlumber.
 
