@@ -25,6 +25,26 @@ L'application vérifie tout cela au démarrage et affiche ce qui manque.
   sudo apt install libxkbcommon-dev pkg-config
   ```
 
+- [just](https://github.com/casey/just), pour les commandes d'installation et de vérification :
+
+  ```bash
+  sudo apt install just
+  ```
+
+## Installation
+
+Pour vous seul, dans `~/.local`, sans droits administrateur :
+
+```bash
+just install
+```
+
+L'application apparaît alors dans le lanceur. Pour la retirer :
+
+```bash
+just uninstall
+```
+
 ## Commandes
 
 | Commande | Rôle |
@@ -35,6 +55,11 @@ L'application vérifie tout cela au démarrage et affiche ce qui manque.
 | `cargo llvm-cov --ignore-filename-regex '(system\|main)\.rs' --fail-under-lines 85` | Coverage des tests (sans `system.rs` ni `main.rs`), en échec sous 85 % des lignes ; il faut [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) (`cargo install cargo-llvm-cov`) |
 | `cargo fmt` | Formater le code (`cargo fmt --check` pour vérifier seulement) |
 | `cargo clippy --all-targets -- -D warnings` | Linter, sans aucun warning toléré |
+| `just` | Lister les commandes du `justfile` |
+| `just check` | Formatage, linter, tests et coverage (les quatre commandes ci-dessus) |
+| `just validate` | Vérifier le fichier `.desktop` et les métadonnées AppStream (`desktop-file-validate`, `appstreamcli`) |
+| `just install` | Compiler et installer dans `~/.local` : binaire, `.desktop`, icône, métadonnées |
+| `just uninstall` | Retirer ce que `just install` a copié |
 
 ## Ce que l'application modifie
 
@@ -63,3 +88,7 @@ systemctl --user restart wireplumber
 - [DECISIONS.md](DECISIONS.md) : les décisions prises, datées.
 - [GLOSSARY.md](GLOSSARY.md) : les termes métier, en français et en anglais.
 - [docs/HISTORIQUE.md](docs/HISTORIQUE.md) : les incréments déjà mergés.
+
+## Licence
+
+GPL-3.0-only : voir [LICENSE](LICENSE).

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>co.scopa.AudioRenamer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Renommer les appareils audio</name>
+  <summary>Renommer les sorties et entrées audio, pour le bureau COSMIC™</summary>
+  <description>
+    <p>
+      Donne un nom et un type clairs à vos sorties et entrées audio : des enceintes
+      Bluetooth qui s'annoncent comme un casque deviennent « Enceintes », avec l'icône
+      d'une enceinte, dans les réglages du son.
+    </p>
+    <ul>
+      <li>Appareils Bluetooth, USB, HDMI et carte son interne</li>
+      <li>Nom d'origine affiché, et « Rétablir » pour y revenir</li>
+      <li>Import des fichiers de règles WirePlumber écrits à la main</li>
+      <li>Un seul fichier de règles, sans droits administrateur</li>
+    </ul>
+    <p>
+      Nécessite PipeWire et WirePlumber 0.5 ou plus récent. Ce projet n'est pas une
+      application officielle de COSMIC™ ni de System76.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/NicolasB-Pro/AudioRenamer</url>
+  <launchable type="desktop-id">co.scopa.AudioRenamer.desktop</launchable>
+  <developer id="co.scopa">
+    <name>Nicolas B</name>
+  </developer>
+  <provides>
+    <binary>cosmic-ext-audio-renamer</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07"/>
+  </releases>
+</component>

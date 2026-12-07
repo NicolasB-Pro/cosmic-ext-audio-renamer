@@ -3,6 +3,7 @@ name = "cosmic-ext-audio-renamer"
 version = "0.1.0"
 edition = "2024"
 description = "Renommer les appareils audio (Bluetooth, USB, HDMI), pour le bureau COSMIC™"
+license = "GPL-3.0-only"
 publish = false
 
 [dependencies]
