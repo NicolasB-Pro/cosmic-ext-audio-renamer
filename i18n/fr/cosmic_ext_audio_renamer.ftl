@@ -16,7 +16,10 @@ status-too-old = Version { $found } trop ancienne (il faut { $required } ou plus
 status-unreadable = Version illisible
 
 bluez-missing = BlueZ est absent : les appareils Bluetooth ne sont pas listés.
-no-device = Aucun appareil audio trouvé.
+empty-bluetooth = Aucun appareil audio Bluetooth connecté. S'il est en train de se reconnecter, cliquez sur « Actualiser » dans quelques secondes.
+empty-usb = Aucun appareil audio USB branché.
+empty-hdmi = Aucune sortie HDMI ou DisplayPort.
+empty-internal = Aucune carte son interne.
 
 kind-bluetooth = Bluetooth
 kind-usb = USB
@@ -49,4 +52,4 @@ apply-body = WirePlumber va être relancé : le son sera coupé quelques seconde
 applying = Application des modifications… Les appareils Bluetooth peuvent mettre quelques secondes à revenir.
 apply-error = Les modifications n'ont pas toutes été appliquées : { $error }
 rules-error = Le fichier de règles de l'application est illisible, « Appliquer » est désactivé : { $error }
-original-name-line = Nom d'origine : { $name }
+original-name-label = Nom d'origine :

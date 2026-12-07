@@ -1,6 +1,7 @@
 //! The COSMIC window: a scan at startup (and on "Refresh"), then either what is
-//! missing on the system or the list of audio devices, whose outputs and inputs can
-//! be renamed. "Apply" writes the rules and restarts WirePlumber.
+//! missing on the system or the audio devices, one page per kind in the menu on the
+//! left. Their outputs and inputs can be renamed; "Apply" writes the rules and
+//! restarts WirePlumber.
 
 use crate::compat::{self, Report, Status};
 use crate::devices::{self, Device, Direction, Endpoint, Kind};
@@ -9,12 +10,20 @@ use crate::rules::{self, BluetoothChange, FormFactor, Renames};
 use crate::system::{self, Scan};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
-use cosmic::widget::{self, settings};
+use cosmic::widget::{self, nav_bar, settings};
 use std::collections::BTreeMap;
+
+/// The pages of the menu, always all shown: a Bluetooth device can be away for a
+/// few seconds while it reconnects.
+const KINDS: [Kind; 4] = [Kind::Bluetooth, Kind::Usb, Kind::Hdmi, Kind::Internal];
 
 pub struct App {
     core: cosmic::Core,
     state: State,
+    /// The menu on the left; each entry holds its `Kind`. Kept across scans.
+    nav: nav_bar::Model,
+    /// A page was chosen (by the first scan with devices, or by the user).
+    page_chosen: bool,
     /// "Unchanged", then the name of each form factor, in the order of `FormFactor::ALL`.
     form_factor_names: Vec<String>,
     /// The confirmation dialog of "Apply" is open.
@@ -82,9 +91,19 @@ impl cosmic::Application for App {
         let form_factor_names = std::iter::once(fl!("form-factor-unchanged"))
             .chain(FormFactor::ALL.into_iter().map(form_factor_name))
             .collect();
+        let mut nav = nav_bar::Model::default();
+        for kind in KINDS {
+            nav.insert()
+                .text(kind_name(kind))
+                .icon(widget::icon::from_name(kind_icon(kind)))
+                .data(kind);
+        }
+        nav.activate_position(0);
         let mut app = App {
             core,
             state: State::Scanning,
+            nav,
+            page_chosen: false,
             form_factor_names,
             confirming: false,
             apply_error: None,
@@ -94,6 +113,20 @@ impl cosmic::Application for App {
             None => Task::none(),
         };
         (app, Task::batch([title, scan()]))
+    }
+
+    /// No menu on the "incompatible" or "unreadable" screens: nothing to browse.
+    fn nav_model(&self) -> Option<&nav_bar::Model> {
+        match &self.state {
+            State::Done(scan, _) if !scan.report.is_compatible() || scan.devices.is_err() => None,
+            _ => Some(&self.nav),
+        }
+    }
+
+    fn on_nav_select(&mut self, id: nav_bar::Id) -> Task<cosmic::Action<Message>> {
+        self.nav.activate(id);
+        self.page_chosen = true;
+        Task::none()
     }
 
     fn header_end(&self) -> Vec<Element<'_, Message>> {
@@ -127,6 +160,15 @@ impl cosmic::Application for App {
                 return scan();
             }
             Message::Scanned(scan) => {
+                if !self.page_chosen
+                    && let Ok(devices) = &scan.devices
+                    && let Some(kind) = KINDS
+                        .into_iter()
+                        .find(|k| devices.iter().any(|d| d.kind == *k))
+                {
+                    self.show_page(kind);
+                    self.page_chosen = true;
+                }
                 let edits = initial_edits(&scan);
                 self.state = State::Done(scan, edits);
             }
@@ -212,6 +254,24 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    /// The kind of the page shown.
+    fn page(&self) -> Kind {
+        self.nav
+            .active_data::<Kind>()
+            .copied()
+            .unwrap_or(Kind::Bluetooth)
+    }
+
+    fn show_page(&mut self, kind: Kind) {
+        let id = self
+            .nav
+            .iter()
+            .find(|id| self.nav.data::<Kind>(*id) == Some(&kind));
+        if let Some(id) = id {
+            self.nav.activate(id);
+        }
+    }
+
     fn edit_mut(&mut self, target: &str) -> Option<&mut Edit> {
         match &mut self.state {
             State::Done(_, edits) => edits.get_mut(target),
@@ -276,25 +336,18 @@ impl App {
                 error = error.as_str()
             )));
         }
-        if report.bluez != Status::Ok {
+        let page = self.page();
+        column = column.push(widget::text::title3(kind_name(page)));
+        if page == Kind::Bluetooth && report.bluez != Status::Ok {
             column = column.push(widget::text::body(fl!("bluez-missing")));
         }
-        if devices.is_empty() {
-            return column.push(widget::text::body(fl!("no-device"))).into();
-        }
 
-        for kind in [Kind::Bluetooth, Kind::Usb, Kind::Hdmi, Kind::Internal] {
-            let of_kind: Vec<&Device> = devices.iter().filter(|d| d.kind == kind).collect();
-            if of_kind.is_empty() {
-                continue;
-            }
-            let mut group = widget::column::with_capacity(of_kind.len() + 1)
-                .spacing(spacing.space_s)
-                .push(widget::text::title4(kind_name(kind)));
-            for device in of_kind {
-                group = group.push(self.device_section(device, edits));
-            }
-            column = column.push(group);
+        let of_page: Vec<&Device> = devices.iter().filter(|d| d.kind == page).collect();
+        if of_page.is_empty() {
+            return column.push(widget::text::body(empty_page(page))).into();
+        }
+        for device in of_page {
+            column = column.push(self.device_section(device, edits));
         }
         column.into()
     }
@@ -365,7 +418,7 @@ impl App {
 
         let original = edit
             .original_to_show(endpoint)
-            .map(|original| widget::text::caption(fl!("original-name-line", name = original)));
+            .map(|original| labelled(fl!("original-name-label"), original.to_owned()));
 
         settings::item_row(vec![
             widget::icon::from_name(icon).size(24).icon().into(),
@@ -374,10 +427,7 @@ impl App {
                 .width(Length::Fill)
                 .push(name)
                 .push_maybe(original)
-                .push(widget::text::caption(format!(
-                    "{direction} · {}",
-                    endpoint.node_name
-                )))
+                .push(labelled(direction, format!("· {}", endpoint.node_name)))
                 .into(),
             form_factor_list.into(),
             reset.into(),
@@ -385,6 +435,15 @@ impl App {
         .align_y(Alignment::Center)
         .into()
     }
+}
+
+/// A small line: the label in bold, then the value.
+fn labelled<'a>(label: String, value: String) -> Element<'a, Message> {
+    widget::row::with_capacity(2)
+        .spacing(cosmic::theme::spacing().space_xxxs)
+        .push(widget::text::caption(label).font(cosmic::font::bold()))
+        .push(widget::text::caption(value))
+        .into()
 }
 
 fn scan() -> Task<cosmic::Action<Message>> {
@@ -460,6 +519,24 @@ fn kind_name(kind: Kind) -> String {
         Kind::Usb => fl!("kind-usb"),
         Kind::Hdmi => fl!("kind-hdmi"),
         Kind::Internal => fl!("kind-internal"),
+    }
+}
+
+fn kind_icon(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Bluetooth => "bluetooth-symbolic",
+        Kind::Usb => "drive-removable-media-symbolic",
+        Kind::Hdmi => "video-display-symbolic",
+        Kind::Internal => "audio-card-symbolic",
+    }
+}
+
+fn empty_page(kind: Kind) -> String {
+    match kind {
+        Kind::Bluetooth => fl!("empty-bluetooth"),
+        Kind::Usb => fl!("empty-usb"),
+        Kind::Hdmi => fl!("empty-hdmi"),
+        Kind::Internal => fl!("empty-internal"),
     }
 }
 
@@ -758,6 +835,113 @@ mod tests {
         assert_eq!(edits[SPEAKERS].name, "");
         assert_eq!(edits[SPEAKERS].original.as_deref(), Some("SW-208"));
         let _ = app.view();
+    }
+
+    fn without_bluetooth(mut scan: Scan) -> Scan {
+        if let Ok(devices) = &mut scan.devices {
+            devices.retain(|d| d.kind != Kind::Bluetooth);
+        }
+        scan
+    }
+
+    fn select(app: &mut App, kind: Kind) {
+        let id = app
+            .nav
+            .iter()
+            .find(|id| app.nav.data::<Kind>(*id) == Some(&kind))
+            .unwrap();
+        let _ = app.on_nav_select(id);
+    }
+
+    #[test]
+    fn the_first_scan_opens_the_first_page_with_devices() {
+        let app = app_with(Ok(Renames::new()));
+        assert_eq!(app.page(), Kind::Bluetooth);
+
+        let (mut app, _) = App::init(cosmic::Core::default(), ());
+        let _ = app.update(Message::Scanned(without_bluetooth(scan_with(Ok(
+            Renames::new(),
+        )))));
+        assert_eq!(app.page(), Kind::Usb);
+        let _ = app.view();
+    }
+
+    #[test]
+    fn the_page_is_kept_while_bluetooth_reconnects() {
+        // Bluetooth page opened by the first scan, speakers away at the next one.
+        let mut app = app_with(Ok(Renames::new()));
+        let _ = app.update(Message::Scanned(without_bluetooth(scan_with(Ok(
+            Renames::new(),
+        )))));
+        assert_eq!(app.page(), Kind::Bluetooth);
+        assert_eq!(app.nav.iter().count(), KINDS.len());
+        let _ = app.view();
+
+        // A page chosen by the user stays chosen.
+        select(&mut app, Kind::Hdmi);
+        let _ = app.update(Message::Scanned(scan_with(Ok(Renames::new()))));
+        assert_eq!(app.page(), Kind::Hdmi);
+        let _ = app.view();
+    }
+
+    #[test]
+    fn a_page_chosen_before_the_first_scan_is_kept() {
+        let (mut app, _) = App::init(cosmic::Core::default(), ());
+        select(&mut app, Kind::Internal);
+        let _ = app.update(Message::Scanned(scan_with(Ok(Renames::new()))));
+        assert_eq!(app.page(), Kind::Internal);
+        let _ = app.view();
+    }
+
+    #[test]
+    fn edits_are_kept_when_changing_page() {
+        let mut app = app_with(Ok(Renames::new()));
+        select(&mut app, Kind::Usb);
+        type_name(&mut app, ARCTIS, "Casque");
+        select(&mut app, Kind::Hdmi);
+        let _ = app.view();
+        let (renames, _) = app.pending().unwrap();
+        assert_eq!(
+            renames,
+            Renames::from([(ARCTIS.to_owned(), named("Casque"))])
+        );
+    }
+
+    #[test]
+    fn no_menu_when_there_is_nothing_to_browse() {
+        let mut app = app_with(Ok(Renames::new()));
+        assert!(app.nav_model().is_some());
+        let unreadable = Scan {
+            devices: Err("pw-dump".into()),
+            ..scan_with(Ok(Renames::new()))
+        };
+        let _ = app.update(Message::Scanned(unreadable));
+        assert!(app.nav_model().is_none());
+        let incompatible = Scan {
+            report: Report {
+                wireplumber: Status::Missing,
+                ..compatible()
+            },
+            ..scan_with(Ok(Renames::new()))
+        };
+        let _ = app.update(Message::Scanned(incompatible));
+        assert!(app.nav_model().is_none());
+    }
+
+    #[test]
+    fn every_page_has_its_empty_message() {
+        let mut app = app_with(Ok(Renames::new()));
+        let _ = app.update(Message::Scanned(Scan {
+            devices: Ok(Vec::new()),
+            ..scan_with(Ok(Renames::new()))
+        }));
+        let messages: std::collections::BTreeSet<String> =
+            KINDS.into_iter().map(empty_page).collect();
+        assert_eq!(messages.len(), KINDS.len());
+        for kind in KINDS {
+            select(&mut app, kind);
+            let _ = app.view();
+        }
     }
 
     #[test]

@@ -24,5 +24,6 @@ Si un nouveau terme apparaît, on l'ajoute ici avant de l'utiliser dans le code.
 | modification en attente | `edit` (`Edit`) | Ce qui est saisi dans la fenêtre, pas encore appliqué. |
 | appliquer | `apply` | Écrire le fichier de règles, changer l'alias BlueZ, relancer WirePlumber, reconnecter les appareils Bluetooth. |
 | rétablir | `reset` | Retirer le renommage d'une sortie ou d'une entrée : elle reprend son nom et son type d'origine au prochain « Appliquer ». |
+| page | `page` | Ce que montre la fenêtre pour un type d'appareil, choisi dans le menu de gauche (`nav_bar`). |
 | compatibilité | `compat` (`Report`, `Status`) | Le résultat des vérifications du démarrage. |
 | recherche (des appareils) | `scan` (`Scan`) | La lecture du système au démarrage et sur « Actualiser ». |
