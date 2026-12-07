@@ -2,8 +2,10 @@
 name = "cosmic-ext-audio-renamer"
 version = "0.1.0"
 edition = "2024"
-description = "Renommer les appareils audio (Bluetooth, USB, HDMI), pour le bureau COSMIC™"
+description = "Rename audio devices (Bluetooth, USB, HDMI), for the COSMIC™ desktop"
 license = "GPL-3.0-only"
+repository = "https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer"
+homepage = "https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer"
 publish = false
 
 [dependencies]
@@ -23,3 +25,23 @@ features = ["wgpu"]
 
 [profile.release]
 strip = true
+
+# Debian package: `just deb` (cargo-deb).
+[package.metadata.deb]
+maintainer = "Nicolas B <127855857+NicolasB-Pro@users.noreply.github.com>"
+copyright = "2026, Nicolas B"
+license-file = ["LICENSE", "0"]
+extended-description = """\
+Give your audio outputs and inputs a clear name and type (Bluetooth, USB, HDMI, \
+internal sound card). Writes a single WirePlumber rules file, without \
+administrator rights. Not an official application of COSMIC or System76."""
+section = "sound"
+priority = "optional"
+depends = "$auto, pipewire-bin, wireplumber (>= 0.5)"
+recommends = "bluez"
+assets = [
+    ["target/release/cosmic-ext-audio-renamer", "usr/bin/", "755"],
+    ["res/co.scopa.AudioRenamer.desktop", "usr/share/applications/", "644"],
+    ["res/icons/hicolor/scalable/apps/co.scopa.AudioRenamer.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["res/co.scopa.AudioRenamer.metainfo.xml", "usr/share/metainfo/", "644"],
+]

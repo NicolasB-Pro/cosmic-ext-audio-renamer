@@ -41,6 +41,28 @@ mod tests {
     }
 
     #[test]
+    fn the_debian_package_ships_the_binary_and_every_install_file() {
+        let manifest = include_str!("../Cargo.toml");
+        let app_id = crate::app::App::APP_ID;
+        let expected = [
+            format!("target/release/{}", env!("CARGO_PKG_NAME")),
+            format!("res/{app_id}.desktop"),
+            format!("res/icons/hicolor/scalable/apps/{app_id}.svg"),
+            format!("res/{app_id}.metainfo.xml"),
+        ];
+        for source in &expected {
+            assert!(
+                manifest.contains(&format!("[\"{source}\"")),
+                "{source} missing from [package.metadata.deb] assets"
+            );
+        }
+        for source in expected.iter().skip(1) {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(source);
+            assert!(path.exists(), "{}", path.display());
+        }
+    }
+
+    #[test]
     fn the_metadata_describe_this_app_and_its_binary() {
         let app_id = crate::app::App::APP_ID;
         assert!(METAINFO.contains(&format!("<id>{app_id}</id>")));
