@@ -1,21 +1,26 @@
 //! The COSMIC window: a scan at startup (and on "Refresh"), then either what is
 //! missing on the system or the audio devices, one page per kind in the menu on the
 //! left. Their outputs and inputs can be renamed; "Apply" writes the rules and
-//! restarts WirePlumber.
+//! restarts WirePlumber. When rules files written by hand exist, a fifth page shows
+//! them, imports their rules and disables them.
 
 use crate::compat::{self, Report, Status};
 use crate::devices::{self, Device, Direction, Endpoint, Kind};
 use crate::fl;
+use crate::import::{self, FileReport, RuleReport, RuleStatus, Unsupported};
 use crate::rules::{self, BluetoothChange, FormFactor, Renames};
 use crate::system::{self, Scan};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, nav_bar, settings};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The pages of the menu, always all shown: a Bluetooth device can be away for a
 /// few seconds while it reconnects.
 const KINDS: [Kind; 4] = [Kind::Bluetooth, Kind::Usb, Kind::Hdmi, Kind::Internal];
+
+/// Data of the menu entry "Existing files", shown only when there are some.
+struct FilesPage;
 
 pub struct App {
     core: cosmic::Core,
@@ -30,12 +35,19 @@ pub struct App {
     confirming: bool,
     /// Error of the last "Apply".
     apply_error: Option<String>,
+    /// The rules files written by hand, analysed at each scan.
+    reports: Vec<FileReport>,
+    /// The files whose rules were imported into the edits (until the next scan).
+    imported: BTreeSet<String>,
+    /// The files to disable (`.conf.bak`) at the next "Apply".
+    to_disable: BTreeSet<String>,
 }
 
 enum State {
     Scanning,
     Applying,
-    Done(Scan, Edits),
+    /// Boxed: a scan is much larger than the other states.
+    Done(Box<Scan>, Edits),
 }
 
 /// What is typed for each output and input, by target (see `rules::target`).
@@ -48,6 +60,8 @@ struct Edit {
     form_factor: Option<FormFactor>,
     /// The name without any rule of the application (not edited), when known.
     original: Option<String>,
+    /// The name comes from a file written by hand: saved even if it is the current one.
+    imported: bool,
 }
 
 impl Edit {
@@ -70,6 +84,8 @@ pub enum Message {
     ConfirmApply,
     CancelApply,
     Applied(Result<(), String>),
+    Import(String),
+    DisableChanged(String, bool),
 }
 
 impl cosmic::Application for App {
@@ -107,6 +123,9 @@ impl cosmic::Application for App {
             form_factor_names,
             confirming: false,
             apply_error: None,
+            reports: Vec::new(),
+            imported: BTreeSet::new(),
+            to_disable: BTreeSet::new(),
         };
         let title = match app.core.main_window_id() {
             Some(id) => app.set_window_title(fl!("app-title"), id),
@@ -134,15 +153,25 @@ impl cosmic::Application for App {
             .tooltip(fl!("refresh"))
             .on_press_maybe(matches!(self.state, State::Done(..)).then_some(Message::Refresh));
         let apply = widget::button::suggested(fl!("apply"))
-            .on_press_maybe(self.pending().is_some().then_some(Message::Apply));
+            .on_press_maybe(self.changes().is_some().then_some(Message::Apply));
         vec![refresh.into(), apply.into()]
     }
 
     fn dialog(&self) -> Option<Element<'_, Message>> {
         self.confirming.then(|| {
+            let mut body = fl!("apply-body");
+            if !self.to_disable.is_empty() {
+                let files = self
+                    .to_disable
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                body = format!("{body}\n\n{}", fl!("apply-disable", files = files));
+            }
             widget::dialog()
                 .title(fl!("apply-title"))
-                .body(fl!("apply-body"))
+                .body(body)
                 .primary_action(
                     widget::button::suggested(fl!("apply")).on_press(Message::ConfirmApply),
                 )
@@ -169,8 +198,15 @@ impl cosmic::Application for App {
                     self.show_page(kind);
                     self.page_chosen = true;
                 }
+                self.reports = match (&scan.devices, &scan.rules) {
+                    (Ok(devices), Ok(saved)) => import::analyse(&scan.existing, devices, saved),
+                    _ => Vec::new(),
+                };
+                self.imported.clear();
+                self.to_disable.clear();
+                self.sync_files_entry();
                 let edits = initial_edits(&scan);
-                self.state = State::Done(scan, edits);
+                self.state = State::Done(Box::new(scan), edits);
             }
             Message::NameChanged(target, name) => {
                 if let Some(edit) = self.edit_mut(&target) {
@@ -192,28 +228,56 @@ impl cosmic::Application for App {
             Message::CancelApply => self.confirming = false,
             Message::ConfirmApply => {
                 self.confirming = false;
-                let Some((renames, bluetooth)) = self.pending() else {
+                let Some((renames, bluetooth, disable)) = self.changes() else {
                     return Task::none();
                 };
                 let expected = match &self.state {
-                    State::Done(
-                        Scan {
-                            devices: Ok(devices),
-                            ..
-                        },
-                        _,
-                    ) => rules::targets(devices),
+                    State::Done(scan, _) => match &scan.devices {
+                        Ok(devices) => rules::targets(devices),
+                        Err(_) => Default::default(),
+                    },
                     _ => Default::default(),
                 };
                 self.apply_error = None;
                 self.state = State::Applying;
-                let apply = system::apply(rules::render(&renames), bluetooth, expected);
+                let apply = system::apply(rules::render(&renames), bluetooth, expected, disable);
                 return Task::perform(apply, |r| cosmic::Action::App(Message::Applied(r)));
             }
             Message::Applied(result) => {
                 self.apply_error = result.err();
                 self.state = State::Scanning;
                 return scan();
+            }
+            Message::Import(name) => {
+                let imports: Vec<_> = self
+                    .reports
+                    .iter()
+                    .filter(|r| r.name == name)
+                    .flat_map(|r| r.imports().cloned())
+                    .collect();
+                for (target, rename) in imports {
+                    if let Some(edit) = self.edit_mut(&target) {
+                        if let Some(description) = rename.description {
+                            edit.name = description;
+                            edit.imported = true;
+                        }
+                        if rename.form_factor.is_some() {
+                            edit.form_factor = rename.form_factor;
+                        }
+                    }
+                }
+                self.imported.insert(name);
+            }
+            Message::DisableChanged(name, disable) => {
+                let allowed = self
+                    .reports
+                    .iter()
+                    .any(|r| r.name == name && self.can_disable(r));
+                if disable && allowed {
+                    self.to_disable.insert(name);
+                } else {
+                    self.to_disable.remove(&name);
+                }
             }
         }
         Task::none()
@@ -224,22 +288,10 @@ impl cosmic::Application for App {
             State::Scanning => widget::text::body(fl!("scanning")).into(),
             State::Applying => widget::text::body(fl!("applying")).into(),
             State::Done(scan, _) if !scan.report.is_compatible() => incompatible(&scan.report),
-            State::Done(
-                Scan {
-                    devices: Err(error),
-                    ..
-                },
-                _,
-            ) => widget::text::body(fl!("scan-error", error = error.as_str())).into(),
-            State::Done(
-                Scan {
-                    report,
-                    devices: Ok(devices),
-                    rules,
-                    ..
-                },
-                edits,
-            ) => self.device_list(report, devices, rules, edits),
+            State::Done(scan, edits) => match &scan.devices {
+                Err(error) => widget::text::body(fl!("scan-error", error = error.as_str())).into(),
+                Ok(devices) => self.device_list(&scan.report, devices, &scan.rules, edits),
+            },
         };
 
         widget::scrollable(
@@ -262,6 +314,75 @@ impl App {
             .unwrap_or(Kind::Bluetooth)
     }
 
+    fn files_page(&self) -> bool {
+        self.nav.active_data::<FilesPage>().is_some()
+    }
+
+    /// The entry "Existing files" is in the menu only when there are some.
+    fn sync_files_entry(&mut self) {
+        let entry = self
+            .nav
+            .iter()
+            .find(|id| self.nav.data::<FilesPage>(*id).is_some());
+        match (entry, self.reports.is_empty()) {
+            (None, false) => {
+                self.nav
+                    .insert()
+                    .text(fl!("files-title"))
+                    .icon(widget::icon::from_name("document-open-symbolic"))
+                    .data(FilesPage);
+            }
+            (Some(id), true) => {
+                let shown = self.files_page();
+                self.nav.remove(id);
+                if shown {
+                    self.nav.activate_position(0);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// "Import", only when the file has something new to import; "Imported" once done.
+    fn import_button<'a>(&self, report: &FileReport) -> Option<Element<'a, Message>> {
+        report.imports().next()?;
+        let imported = self.imported.contains(&report.name);
+        let label = if imported {
+            fl!("imported")
+        } else {
+            fl!("import")
+        };
+        Some(
+            widget::button::standard(label)
+                .on_press_maybe((!imported).then(|| Message::Import(report.name.clone())))
+                .into(),
+        )
+    }
+
+    /// A file can be disabled when nothing would be lost unnoticed, and once its
+    /// rules are imported (if it has any to import).
+    fn can_disable(&self, report: &FileReport) -> bool {
+        report.can_disable()
+            && (report.imports().next().is_none() || self.imported.contains(&report.name))
+    }
+
+    /// What "Apply" would do: renames, Bluetooth changes, files to disable.
+    fn changes(&self) -> Option<(Renames, Vec<BluetoothChange>, Vec<String>)> {
+        let State::Done(scan, _) = &self.state else {
+            return None;
+        };
+        let Ok(saved) = &scan.rules else {
+            return None;
+        };
+        let disable: Vec<String> = self.to_disable.iter().cloned().collect();
+        let (renames, bluetooth) = match self.pending() {
+            Some(pending) => pending,
+            None if !disable.is_empty() => (saved.clone(), Vec::new()),
+            None => return None,
+        };
+        Some((renames, bluetooth, disable))
+    }
+
     fn show_page(&mut self, kind: Kind) {
         let id = self
             .nav
@@ -282,22 +403,18 @@ impl App {
     /// The renames to write and the Bluetooth devices to update, when something
     /// changed and the rules file could be read.
     fn pending(&self) -> Option<(Renames, Vec<BluetoothChange>)> {
-        let State::Done(
-            Scan {
-                devices: Ok(devices),
-                rules: Ok(saved),
-                ..
-            },
-            edits,
-        ) = &self.state
-        else {
+        let State::Done(scan, edits) = &self.state else {
+            return None;
+        };
+        let (Ok(devices), Ok(saved)) = (&scan.devices, &scan.rules) else {
             return None;
         };
         let present = devices.iter().flat_map(|device| {
             device.endpoints.iter().filter_map(move |endpoint| {
                 let target = rules::target(device, endpoint);
                 let edit = edits.get(&target)?;
-                let was_renamed = saved.get(&target).is_some_and(|r| r.description.is_some());
+                let was_renamed =
+                    edit.imported || saved.get(&target).is_some_and(|r| r.description.is_some());
                 let rename = rules::rename(
                     &edit.name,
                     &endpoint.description,
@@ -336,6 +453,9 @@ impl App {
                 error = error.as_str()
             )));
         }
+        if self.files_page() {
+            return column.push(self.files_view()).into();
+        }
         let page = self.page();
         column = column.push(widget::text::title3(kind_name(page)));
         if page == Kind::Bluetooth && report.bluez != Status::Ok {
@@ -350,6 +470,55 @@ impl App {
             column = column.push(self.device_section(device, edits));
         }
         column.into()
+    }
+
+    fn files_view(&self) -> Element<'_, Message> {
+        let spacing = cosmic::theme::spacing();
+        let mut column = widget::column::with_capacity(self.reports.len() + 2)
+            .spacing(spacing.space_m)
+            .push(widget::text::title3(fl!("files-title")))
+            .push(widget::text::body(fl!("files-help")));
+        for report in &self.reports {
+            column = column.push(self.file_section(report));
+        }
+        column.into()
+    }
+
+    fn file_section<'a>(&'a self, report: &'a FileReport) -> Element<'a, Message> {
+        let mut section = settings::section().title(report.name.as_str());
+        if let Some(error) = &report.error {
+            section = section.add(widget::text::body(fl!(
+                "file-error",
+                error = error.as_str()
+            )));
+        }
+        for rule in &report.rules {
+            section = section.add(rule_row(rule));
+        }
+
+        if let Some(import) = self.import_button(report) {
+            section = section.add(settings::item::builder(fl!("import-help")).control(import));
+        }
+
+        let name = report.name.clone();
+        section = if self.can_disable(report) {
+            section.add(
+                settings::item::builder(fl!("disable-file"))
+                    .toggler(self.to_disable.contains(&report.name), move |disable| {
+                        Message::DisableChanged(name.clone(), disable)
+                    }),
+            )
+        } else {
+            let why = if report.can_disable() {
+                fl!("disable-import-first")
+            } else {
+                fl!("disable-impossible")
+            };
+            section.add(
+                settings::item::builder(fl!("disable-file")).control(widget::text::caption(why)),
+            )
+        };
+        section.into()
     }
 
     fn device_section<'a>(&'a self, device: &'a Device, edits: &'a Edits) -> Element<'a, Message> {
@@ -437,6 +606,47 @@ impl App {
     }
 }
 
+fn rule_row(rule: &RuleReport) -> Element<'_, Message> {
+    let matches = if rule.matches.is_empty() {
+        fl!("rule-whole-file")
+    } else {
+        rule.matches.clone()
+    };
+    let status = match &rule.status {
+        RuleStatus::Imported(imports) => {
+            let names: Vec<&str> = imports
+                .iter()
+                .map(|(target, rename)| rename.description.as_deref().unwrap_or(target))
+                .collect();
+            fl!("rule-imported", names = names.join(", "))
+        }
+        RuleStatus::AlreadyRenamed => fl!("rule-already"),
+        RuleStatus::Orphan => fl!("rule-orphan"),
+        RuleStatus::NothingToImport => fl!("rule-nothing"),
+        RuleStatus::Unsupported(why) => fl!("rule-unsupported", why = unsupported_text(why)),
+    };
+    let mut column = widget::column::with_capacity(3)
+        .spacing(cosmic::theme::spacing().space_xxxs)
+        .width(Length::Fill)
+        .push(widget::text::body(matches))
+        .push(widget::text::caption(status));
+    if !rule.lost.is_empty() {
+        column = column.push(labelled(fl!("rule-lost"), rule.lost.join(", ")));
+    }
+    settings::item_row(vec![column.into()]).into()
+}
+
+fn unsupported_text(why: &Unsupported) -> String {
+    match why {
+        Unsupported::Section(name) => fl!("why-section", name = name.as_str()),
+        Unsupported::Shape => fl!("why-shape"),
+        Unsupported::Condition(name) => fl!("why-condition", name = name.as_str()),
+        Unsupported::Property(name) => fl!("why-property", name = name.as_str()),
+        Unsupported::FormFactor(name) => fl!("why-form-factor", name = name.as_str()),
+        Unsupported::Regex(name) => fl!("why-regex", name = name.as_str()),
+    }
+}
+
 /// A small line: the label in bold, then the value.
 fn labelled<'a>(label: String, value: String) -> Element<'a, Message> {
     widget::row::with_capacity(2)
@@ -476,6 +686,7 @@ fn initial_edits(scan: &Scan) -> Edits {
                         endpoint,
                         &scan.bluetooth_names,
                     ),
+                    imported: false,
                 };
                 (target, edit)
             })
@@ -559,6 +770,7 @@ fn form_factor_name(form_factor: FormFactor) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::import::ExistingFile;
     use crate::rules::Rename;
     use cosmic::Application;
     use std::collections::HashMap;
@@ -581,6 +793,7 @@ mod tests {
             devices: Ok(devices::parse(FIXTURE).unwrap()),
             rules,
             bluetooth_names: HashMap::from([("00:11:22:33:44:55".to_owned(), "SW-208".to_owned())]),
+            existing: Vec::new(),
         }
     }
 
@@ -751,6 +964,7 @@ mod tests {
             devices: Ok(Vec::new()),
             rules: Ok(Renames::new()),
             bluetooth_names: HashMap::new(),
+            existing: Vec::new(),
         };
         let _ = app.update(Message::Scanned(incompatible));
         let _ = app.view();
@@ -761,6 +975,7 @@ mod tests {
             devices: Err("pw-dump".into()),
             rules: Ok(Renames::new()),
             bluetooth_names: HashMap::new(),
+            existing: Vec::new(),
         };
         let _ = app.update(Message::Scanned(unreadable));
         let _ = app.view();
@@ -773,6 +988,7 @@ mod tests {
             devices: Ok(Vec::new()),
             rules: Ok(Renames::new()),
             bluetooth_names: HashMap::new(),
+            existing: Vec::new(),
         };
         let _ = app.update(Message::Scanned(without_bluez));
         let _ = app.view();
@@ -942,6 +1158,172 @@ mod tests {
             select(&mut app, kind);
             let _ = app.view();
         }
+    }
+
+    const SPEAKERS_FILE: &str = "51-enceintes-sw208.conf";
+    const CARDS_FILE: &str = "52-SWG-rename-devices.conf";
+
+    fn existing(name: &str, json: &str) -> ExistingFile {
+        ExistingFile {
+            name: name.into(),
+            json: Ok(serde_json::from_str(json).unwrap()),
+        }
+    }
+
+    fn scan_with_files(files: Vec<ExistingFile>, saved: Renames) -> Scan {
+        Scan {
+            existing: files,
+            ..scan_with(Ok(saved))
+        }
+    }
+
+    fn app_with_files(files: Vec<ExistingFile>) -> App {
+        let (mut app, _) = App::init(cosmic::Core::default(), ());
+        let _ = app.update(Message::Scanned(scan_with_files(files, Renames::new())));
+        app
+    }
+
+    fn cards_file() -> ExistingFile {
+        existing(
+            CARDS_FILE,
+            include_str!("../tests/fixtures/52-SWG-rename-devices.json"),
+        )
+    }
+
+    fn open_files_page(app: &mut App) {
+        let id = app
+            .nav
+            .iter()
+            .find(|id| app.nav.data::<FilesPage>(*id).is_some())
+            .expect("no entry for the existing files");
+        let _ = app.on_nav_select(id);
+    }
+
+    #[test]
+    fn the_existing_files_page_comes_and_goes_with_the_files() {
+        let mut app = app_with_files(vec![cards_file()]);
+        assert_eq!(app.nav.iter().count(), KINDS.len() + 1);
+        open_files_page(&mut app);
+        assert!(app.files_page());
+        let _ = app.view();
+
+        // Files disabled: the entry goes, the first page is shown.
+        let _ = app.update(Message::Scanned(scan_with(Ok(Renames::new()))));
+        assert_eq!(app.nav.iter().count(), KINDS.len());
+        assert!(!app.files_page());
+        assert_eq!(app.page(), Kind::Bluetooth);
+    }
+
+    #[test]
+    fn import_keeps_the_current_names_of_a_card_rule() {
+        let mut app = app_with_files(vec![cards_file()]);
+        assert!(app.pending().is_none());
+        let _ = app.update(Message::Import(CARDS_FILE.into()));
+        let (renames, _) = app.pending().unwrap();
+        // Same name as today, but saved: it must survive the file being disabled.
+        assert_eq!(renames[ARCTIS], named("Arctis Nova Pro Stéréo analogique"));
+        assert_eq!(renames.len(), 4);
+        open_files_page(&mut app);
+        let _ = app.view();
+    }
+
+    #[test]
+    fn import_sets_the_type_of_a_bluetooth_rule() {
+        let speakers = existing(
+            SPEAKERS_FILE,
+            include_str!("../tests/fixtures/51-enceintes-sw208.json"),
+        );
+        let mut app = app_with_files(vec![speakers]);
+        let _ = app.update(Message::Import(SPEAKERS_FILE.into()));
+        let (renames, bluetooth) = app.pending().unwrap();
+        assert_eq!(
+            renames[SPEAKERS],
+            Rename {
+                description: Some("Enceintes".into()),
+                form_factor: Some(FormFactor::Speaker),
+            }
+        );
+        assert_eq!(bluetooth.len(), 1);
+    }
+
+    #[test]
+    fn a_file_is_disabled_only_once_its_rules_are_imported() {
+        let mut app = app_with_files(vec![cards_file()]);
+        let _ = app.update(Message::DisableChanged(CARDS_FILE.into(), true));
+        assert!(app.to_disable.is_empty());
+
+        let _ = app.update(Message::Import(CARDS_FILE.into()));
+        let _ = app.update(Message::DisableChanged(CARDS_FILE.into(), true));
+        let (_, _, disable) = app.changes().unwrap();
+        assert_eq!(disable, [CARDS_FILE.to_owned()]);
+        let _ = app.update(Message::Apply);
+        assert!(app.dialog().is_some());
+        open_files_page(&mut app);
+        let _ = app.view();
+
+        let _ = app.update(Message::DisableChanged(CARDS_FILE.into(), false));
+        assert!(app.to_disable.is_empty());
+    }
+
+    #[test]
+    fn a_file_with_nothing_to_import_can_be_disabled_alone() {
+        let json = r#"{"monitor.alsa.rules": [{
+            "matches": [{"node.name": "alsa_output.pci-0000_01_00.1.hdmi-stereo"}],
+            "actions": {"update-props": {"node.nick": "Écran"}}}]}"#;
+        let mut app = app_with_files(vec![existing("53-nick.conf", json)]);
+        assert!(app.changes().is_none());
+        let _ = app.update(Message::DisableChanged("53-nick.conf".into(), true));
+        let (renames, bluetooth, disable) = app.changes().unwrap();
+        assert!(renames.is_empty() && bluetooth.is_empty());
+        assert_eq!(disable, ["53-nick.conf".to_owned()]);
+
+        let _ = app.update(Message::ConfirmApply);
+        assert!(matches!(app.state, State::Applying));
+    }
+
+    #[test]
+    fn a_file_with_an_unsupported_part_cannot_be_disabled() {
+        let files = vec![
+            existing(
+                "54-settings.conf",
+                r#"{"wireplumber.settings": {"bluetooth.autoswitch-to-headset-profile": false}}"#,
+            ),
+            ExistingFile {
+                name: "55-illisible.conf".into(),
+                json: Err("spa-json-dump".into()),
+            },
+        ];
+        let mut app = app_with_files(files);
+        let _ = app.update(Message::DisableChanged("54-settings.conf".into(), true));
+        let _ = app.update(Message::DisableChanged("55-illisible.conf".into(), true));
+        assert!(app.to_disable.is_empty());
+        open_files_page(&mut app);
+        let _ = app.view();
+    }
+
+    #[test]
+    fn the_files_page_shows_rules_already_renamed_and_unsupported_types() {
+        let speakers = existing(
+            SPEAKERS_FILE,
+            include_str!("../tests/fixtures/51-enceintes-sw208.json"),
+        );
+        let handset = existing(
+            "56-handset.conf",
+            r#"{"monitor.alsa.rules": [{"matches": [{"node.name": "x"}],
+                "actions": {"update-props": {"device.form-factor": "handset"}}}]}"#,
+        );
+        let saved = Renames::from([(SPEAKERS.to_owned(), named("Salon"))]);
+        let (mut app, _) = App::init(cosmic::Core::default(), ());
+        let scan = scan_with_files(vec![speakers, cards_file(), handset], saved);
+        let _ = app.update(Message::Scanned(scan));
+        // The speakers file: its output is already renamed by the application,
+        // nothing to import, no button.
+        assert!(app.reports[0].can_disable());
+        assert!(app.import_button(&app.reports[0]).is_none());
+        assert!(app.import_button(&app.reports[1]).is_some());
+        assert!(!app.reports[2].can_disable());
+        open_files_page(&mut app);
+        let _ = app.view();
     }
 
     #[test]

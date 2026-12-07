@@ -1,0 +1,32 @@
+{
+  "monitor.bluez.rules": [
+    {
+      "matches": [
+        {
+          "device.name": "~bluez_card.00_11_22_33_44_55"
+        }
+      ],
+      "actions": {
+        "update-props": {
+          "device.description": "Enceintes",
+          "device.form-factor": "speaker",
+          "device.icon-name": "audio-speakers"
+        }
+      }
+    },
+    {
+      "matches": [
+        {
+          "node.name": "~bluez_output.00_11_22_33_44_55.*"
+        }
+      ],
+      "actions": {
+        "update-props": {
+          "node.description": "Enceintes",
+          "device.form-factor": "speaker",
+          "device.icon-name": "audio-speakers"
+        }
+      }
+    }
+  ]
+}

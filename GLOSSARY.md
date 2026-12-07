@@ -25,5 +25,9 @@ Si un nouveau terme apparaît, on l'ajoute ici avant de l'utiliser dans le code.
 | appliquer | `apply` | Écrire le fichier de règles, changer l'alias BlueZ, relancer WirePlumber, reconnecter les appareils Bluetooth. |
 | rétablir | `reset` | Retirer le renommage d'une sortie ou d'une entrée : elle reprend son nom et son type d'origine au prochain « Appliquer ». |
 | page | `page` | Ce que montre la fenêtre pour un type d'appareil, choisi dans le menu de gauche (`nav_bar`). |
+| fichier existant | `existing file` (`ExistingFile`) | Un fichier `.conf` de `wireplumber.conf.d/` écrit à la main, pas par l'application. |
+| importer | `import` | Reprendre les règles d'un fichier existant dans les modifications en attente. |
+| règle orpheline | `orphan` | Règle d'un fichier existant qui ne vise aucun appareil présent. |
+| désactiver (un fichier) | `disable` | Renommer un fichier existant en `.conf.bak` : WirePlumber ne le lit plus. |
 | compatibilité | `compat` (`Report`, `Status`) | Le résultat des vérifications du démarrage. |
 | recherche (des appareils) | `scan` (`Scan`) | La lecture du système au démarrage et sur « Actualiser ». |
