@@ -1,0 +1,363 @@
+[
+  {
+    "id": 0,
+    "type": "PipeWire:Interface:Core",
+    "info": {
+      "props": {}
+    }
+  },
+  {
+    "id": 63,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "alsa_card.pci-0000_01_00.1",
+        "device.description": "HDMI",
+        "device.nick": "HDMI",
+        "device.api": "alsa",
+        "device.bus": "pci",
+        "device.icon-name": "audio-card-analog-pci",
+        "media.class": "Audio/Device"
+      },
+      "params": {
+        "EnumProfile": [
+          {
+            "name": "off"
+          },
+          {
+            "name": "output:hdmi-stereo"
+          },
+          {
+            "name": "output:hdmi-stereo-extra1"
+          },
+          {
+            "name": "output:hdmi-stereo-extra2"
+          },
+          {
+            "name": "output:hdmi-stereo-extra3"
+          },
+          {
+            "name": "output:hdmi-surround-extra2"
+          },
+          {
+            "name": "output:hdmi-surround71-extra2"
+          },
+          {
+            "name": "output:hdmi-surround-extra3"
+          },
+          {
+            "name": "output:hdmi-surround71-extra3"
+          },
+          {
+            "name": "pro-audio"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": 82,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "alsa_card.pci-0000_10_00.1",
+        "device.description": "Rembrandt Radeon High Definition Audio Controller",
+        "device.nick": "HD-Audio Generic",
+        "device.api": "alsa",
+        "device.bus": "pci",
+        "device.icon-name": "audio-card-analog-pci",
+        "media.class": "Audio/Device"
+      },
+      "params": {
+        "EnumProfile": [
+          {
+            "name": "off"
+          },
+          {
+            "name": "output:hdmi-stereo"
+          },
+          {
+            "name": "output:hdmi-stereo-extra1"
+          },
+          {
+            "name": "output:hdmi-stereo-extra2"
+          },
+          {
+            "name": "output:hdmi-stereo-extra3"
+          },
+          {
+            "name": "output:hdmi-surround"
+          },
+          {
+            "name": "output:hdmi-surround71"
+          },
+          {
+            "name": "output:hdmi-surround-extra1"
+          },
+          {
+            "name": "output:hdmi-surround71-extra1"
+          },
+          {
+            "name": "output:hdmi-surround-extra2"
+          },
+          {
+            "name": "output:hdmi-surround71-extra2"
+          },
+          {
+            "name": "output:hdmi-surround-extra3"
+          },
+          {
+            "name": "output:hdmi-surround71-extra3"
+          },
+          {
+            "name": "pro-audio"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": 45,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "alsa_card.pci-0000_10_00.6",
+        "device.description": "Family 17h/19h HD Audio Controller",
+        "device.nick": "HD-Audio Generic",
+        "device.api": "alsa",
+        "device.bus": "pci",
+        "device.icon-name": "audio-card-analog-pci",
+        "media.class": "Audio/Device"
+      },
+      "params": {
+        "EnumProfile": [
+          {
+            "name": "off"
+          },
+          {
+            "name": "output:analog-stereo+input:analog-stereo"
+          },
+          {
+            "name": "output:analog-stereo"
+          },
+          {
+            "name": "output:iec958-stereo+input:analog-stereo"
+          },
+          {
+            "name": "output:iec958-stereo"
+          },
+          {
+            "name": "output:iec958-ac3-surround-51+input:analog-stereo"
+          },
+          {
+            "name": "output:iec958-ac3-surround-51"
+          },
+          {
+            "name": "input:analog-stereo"
+          },
+          {
+            "name": "pro-audio"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": 116,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "alsa_card.usb-046d_C922_Pro_Stream_Webcam_0000SERIAL-02",
+        "device.description": "Webcam C922 Pro",
+        "device.nick": "Webcam C922 Pro",
+        "device.api": "alsa",
+        "device.bus": "usb",
+        "device.form-factor": "webcam",
+        "device.icon-name": "camera-web-analog-usb",
+        "media.class": "Audio/Device"
+      },
+      "params": {
+        "EnumProfile": [
+          {
+            "name": "off"
+          },
+          {
+            "name": "input:analog-stereo"
+          },
+          {
+            "name": "input:iec958-stereo"
+          },
+          {
+            "name": "pro-audio"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": 64,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "alsa_card.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00",
+        "device.description": "Arctis Nova Pro",
+        "device.nick": "Arctis Nova Pro",
+        "device.api": "alsa",
+        "device.bus": "usb",
+        "device.icon-name": "audio-card-analog-usb",
+        "media.class": "Audio/Device"
+      },
+      "params": {
+        "EnumProfile": [
+          {
+            "name": "off"
+          },
+          {
+            "name": "output:analog-stereo+input:mono-fallback"
+          },
+          {
+            "name": "output:analog-stereo"
+          },
+          {
+            "name": "output:iec958-stereo+input:mono-fallback"
+          },
+          {
+            "name": "output:iec958-stereo"
+          },
+          {
+            "name": "output:iec958-ac3-surround-51+input:mono-fallback"
+          },
+          {
+            "name": "output:iec958-ac3-surround-51"
+          },
+          {
+            "name": "pro-audio"
+          },
+          {
+            "name": "input:mono-fallback"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": 52,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "v4l2_device.pci-0000_11_00.0-usb-0_1.2_1.0",
+        "device.description": "C922 Pro Stream Webcam",
+        "device.api": "v4l2",
+        "device.bus": "usb",
+        "media.class": "Video/Device"
+      }
+    }
+  },
+  {
+    "id": 78,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+        "node.description": "HDMI Stéréo numérique (HDMI)",
+        "node.nick": "BenQ XL2411Z",
+        "media.class": "Audio/Sink",
+        "device.id": 63
+      }
+    }
+  },
+  {
+    "id": 47,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "alsa_output.pci-0000_10_00.6.iec958-stereo",
+        "node.description": "Family 17h/19h HD Audio Controller Stéréo numérique (IEC958)",
+        "node.nick": "ALC1220 Digital",
+        "media.class": "Audio/Sink",
+        "device.id": 45
+      }
+    }
+  },
+  {
+    "id": 74,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "alsa_input.pci-0000_10_00.6.analog-stereo",
+        "node.description": "Family 17h/19h HD Audio Controller Stéréo analogique",
+        "node.nick": "ALC1220 Analog",
+        "media.class": "Audio/Source",
+        "device.id": 45
+      }
+    }
+  },
+  {
+    "id": 123,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "alsa_input.usb-046d_C922_Pro_Stream_Webcam_0000SERIAL-02.analog-stereo",
+        "node.description": "Webcam C922 Pro Stéréo analogique",
+        "node.nick": "Webcam C922 Pro",
+        "media.class": "Audio/Source",
+        "device.id": 116
+      }
+    }
+  },
+  {
+    "id": 34,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo",
+        "node.description": "Arctis Nova Pro Stéréo analogique",
+        "node.nick": "Arctis Nova Pro",
+        "media.class": "Audio/Sink",
+        "device.id": 64
+      }
+    }
+  },
+  {
+    "id": 55,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "alsa_input.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.mono-fallback",
+        "node.description": "Arctis Nova Pro Mono",
+        "node.nick": "Arctis Nova Pro",
+        "media.class": "Audio/Source",
+        "device.id": 64
+      }
+    }
+  },
+  {
+    "id": 40,
+    "type": "PipeWire:Interface:Device",
+    "info": {
+      "props": {
+        "device.name": "bluez_card.00_11_22_33_44_55",
+        "device.description": "Enceintes",
+        "device.nick": "Enceintes",
+        "device.api": "bluez5",
+        "device.bus": "bluetooth",
+        "device.form-factor": "speaker",
+        "device.icon-name": "audio-speakers",
+        "media.class": "Audio/Device"
+      }
+    }
+  },
+  {
+    "id": 38,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "props": {
+        "node.name": "bluez_output.00_11_22_33_44_55.1",
+        "node.description": "Enceintes",
+        "node.nick": "Enceintes",
+        "media.class": "Audio/Sink",
+        "device.id": 40
+      }
+    }
+  }
+]
