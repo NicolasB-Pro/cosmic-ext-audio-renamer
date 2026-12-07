@@ -3,6 +3,7 @@
 
 use crate::compat::{self, Probes, Report};
 use crate::devices::{self, Device};
+use crate::import::ExistingFile;
 use crate::rules::{self, BluetoothChange, Renames};
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -21,14 +22,17 @@ pub struct Scan {
     pub rules: Result<Renames, String>,
     /// Address → name the Bluetooth device announces (BlueZ `Name`). Empty without BlueZ.
     pub bluetooth_names: HashMap<String, String>,
+    /// The other `.conf` files of `wireplumber.conf.d/`, sorted by name.
+    pub existing: Vec<ExistingFile>,
 }
 
 pub async fn scan() -> Scan {
-    let (dump, wireplumber, bluez, bluetooth_names) = tokio::join!(
+    let (dump, wireplumber, bluez, bluetooth_names, existing) = tokio::join!(
         output("pw-dump", &[]),
         output("wireplumber", &["--version"]),
         bluez_on_dbus(),
         bluetooth_names(),
+        existing_files(),
     );
     let report = compat::evaluate(&Probes {
         pipewire_running: dump.is_some(),
@@ -44,7 +48,37 @@ pub async fn scan() -> Scan {
         devices,
         rules: read_rules(),
         bluetooth_names,
+        existing,
     }
+}
+
+/// Reads the other `.conf` files of the application's folder with `spa-json-dump`.
+async fn existing_files() -> Vec<ExistingFile> {
+    let Some(dir) = rules_path().and_then(|p| p.parent().map(PathBuf::from)) else {
+        return Vec::new();
+    };
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".conf") && Some(name.as_str()) != own_file_name())
+        .collect();
+    names.sort();
+    let mut files = Vec::with_capacity(names.len());
+    for name in names {
+        let path = dir.join(&name);
+        let json = match output("spa-json-dump", &[&path.to_string_lossy()]).await {
+            Some(json) => serde_json::from_str(&json).map_err(|e| e.to_string()),
+            None => Err(format!("spa-json-dump {}", path.display())),
+        };
+        files.push(ExistingFile { name, json });
+    }
+    files
+}
+
+fn own_file_name() -> Option<&'static str> {
+    RULES_FILE.rsplit('/').next()
 }
 
 /// `$XDG_CONFIG_HOME/…`, otherwise `~/.config/…`.
@@ -73,8 +107,10 @@ pub async fn apply(
     content: String,
     bluetooth: Vec<BluetoothChange>,
     expected: BTreeSet<String>,
+    disable: Vec<String>,
 ) -> Result<(), String> {
     write_rules(&content)?;
+    disable_files(&disable)?;
     let bluez = match bluetooth.is_empty() {
         true => None,
         false => Some(
@@ -128,6 +164,27 @@ fn write_rules(content: &str) -> Result<(), String> {
     let temporary = path.with_extension("conf.tmp");
     std::fs::write(&temporary, content).map_err(error)?;
     std::fs::rename(&temporary, &path).map_err(error)
+}
+
+/// Renames `X.conf` into `X.conf.bak` in the application's folder: WirePlumber only
+/// reads the `.conf` files. Never the application's own file, never elsewhere.
+fn disable_files(names: &[String]) -> Result<(), String> {
+    let dir = rules_path()
+        .and_then(|p| p.parent().map(PathBuf::from))
+        .ok_or("HOME n'est pas défini")?;
+    for name in names {
+        if name.contains('/') || !name.ends_with(".conf") || Some(name.as_str()) == own_file_name()
+        {
+            return Err(format!("{name} : nom de fichier refusé"));
+        }
+        let from = dir.join(name);
+        let to = dir.join(format!("{name}.bak"));
+        if to.exists() {
+            return Err(format!("{} existe déjà", to.display()));
+        }
+        std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    Ok(())
 }
 
 async fn restart_wireplumber() -> Result<(), String> {

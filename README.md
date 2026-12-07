@@ -10,7 +10,7 @@ Ce projet n'est pas une application officielle de COSMIC™ ni de System76.
 
 ### Pour utiliser l'application
 
-- **PipeWire**, en marche (le serveur de son de Pop!_OS depuis la 22.04).
+- **PipeWire**, en marche (le serveur de son de Pop!_OS depuis la 22.04), avec ses outils `pw-dump` et `spa-json-dump` (paquet `pipewire-bin`, installé avec PipeWire).
 - **WirePlumber 0.5** ou plus récent.
 - **BlueZ**, facultatif : sans lui, les appareils Bluetooth ne sont pas listés.
 
@@ -42,11 +42,12 @@ Quand on clique sur « Appliquer » (et seulement à ce moment-là) :
 - elle écrit un seul fichier, `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf`, et ne touche à aucun autre ;
 - elle change l'alias BlueZ des appareils Bluetooth renommés (le nom de la sortie, sinon celui de l'entrée) ;
 - elle relance WirePlumber (`systemctl --user restart wireplumber`) : le son est coupé quelques secondes ;
-- elle reconnecte les appareils Bluetooth dont les règles ont changé.
+- elle reconnecte les appareils Bluetooth dont les règles ont changé ;
+- si vous l'avez demandé dans la page « Fichiers existants », elle désactive vos fichiers de règles écrits à la main en les renommant en `.conf.bak` (WirePlumber les ignore alors). Elle ne les supprime jamais et ne change jamais leur contenu.
 
 Ce fichier est écrit en JSON strict (que WirePlumber accepte) : l'application le relit au démarrage. S'il a été modifié à la main et n'est plus lisible, « Appliquer » est désactivé.
 
-Pour tout annuler : supprimer ce fichier, puis relancer WirePlumber.
+Pour tout annuler : supprimer ce fichier, enlever `.bak` aux fichiers désactivés, puis relancer WirePlumber.
 
 ```bash
 rm ~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf

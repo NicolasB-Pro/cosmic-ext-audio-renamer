@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
 i18n-embed-fl = "0.10"
+regex-lite = "0.1.9"
 rust-embed = "8.8.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

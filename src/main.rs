@@ -2,6 +2,7 @@ mod app;
 mod compat;
 mod devices;
 mod i18n;
+mod import;
 mod rules;
 mod system;
 

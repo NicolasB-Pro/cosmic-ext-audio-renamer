@@ -50,13 +50,14 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Langue du code | **Anglais**. Les termes métier ont leur équivalent FR ↔ EN dans [GLOSSARY.md](GLOSSARY.md) | — |
 | Langue des commits, des branches et de l'interface | **Français** | — |
 | Coverage | **cargo-llvm-cov**, au moins **85 %** des lignes, sans `system.rs` ni `main.rs` ; mesuré et donné à chaque incrément, des tests ajoutés s'il descend en dessous | `system.rs` ne se teste pas sans PipeWire ni BlueZ ; l'interface se teste par `update` et `view` |
+| Lecture des fichiers existants | **`spa-json-dump`** (PipeWire, paquet `pipewire-bin` comme `pw-dump`) convertit le SPA-JSON en JSON, lu avec `serde_json` | Le vrai parseur de PipeWire, sans dépendance ni parseur écrit à la main |
+| Expressions régulières (`~` de WirePlumber) | **regex-lite** | Petite, rapide à compiler, suffisante pour des noms techniques |
 | Format des règles | Fichier de WirePlumber 0.5 écrit en **JSON strict** (le SPA-JSON l'accepte) : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Le numéro 90 passe après les fichiers écrits à la main ; relu avec `serde_json`, sans parseur SPA-JSON |
 
 ### À décider (ne rien supposer, demander)
 
 | Sujet | Piste actuelle | Statut |
 |---|---|---|
-| Lecture des fichiers existants (import, incrément 5) | Lire le SPA-JSON : parseur écrit à la main ou crate | À décider |
 | Installation | `.desktop`, icône, `cargo install`, paquet `.deb` ou Flatpak | À décider |
 | Outil de tâches | `cargo` seul pour l'instant ; `just` (utilisé par les apps COSMIC) si les commandes se multiplient | À décider |
 
@@ -120,7 +121,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 
 ### Sécurité et données
 
-- L'application n'écrit **que son propre fichier de règles**. Elle ne modifie jamais un fichier qu'elle n'a pas créé (les fichiers existants sont seulement lus, à l'import, et supprimés seulement avec l'accord de l'utilisateur).
+- L'application n'écrit **que son propre fichier de règles**. Elle ne modifie jamais le contenu d'un fichier qu'elle n'a pas créé : les fichiers existants sont seulement lus (import), et **désactivés** (renommés en `.conf.bak`, jamais supprimés) seulement si l'utilisateur coche la case et confirme « Appliquer ».
 - Un nom saisi est enregistré **sans les espaces de début et de fin**, et **échappé** dans le fichier de règles (guillemets, barres obliques inverses).
 - Les règles visent un appareil par son **nom technique** (`node.name`, `device.name`), jamais par son nom affiché.
 - Le fichier de règles est **écrit en entier à chaque fois** (fichier temporaire, puis renommage), jamais modifié morceau par morceau.
@@ -149,11 +150,12 @@ AudioRenamerCosmic/
 │   ├── main.rs           # lancement : langue, taille de la fenêtre
 │   ├── app.rs            # la fenêtre libcosmic : états, messages, vues
 │   ├── compat.rs         # compatibilité (pur, testé)
+│   ├── import.rs         # fichiers écrits à la main : import, règles orphelines (pur, testé)
 │   ├── devices.rs        # lecture de pw-dump (pur, testé)
 │   ├── rules.rs          # fichier de règles, renommages, alias Bluetooth (pur, testé)
 │   ├── system.rs         # commandes et D-Bus (seul module qui touche au système)
 │   └── i18n.rs           # macro fl!()
-└── tests/fixtures/       # données de test anonymisées (pw-dump.json)
+└── tests/fixtures/       # données de test anonymisées (pw-dump.json, fichiers écrits à la main convertis en JSON)
 ```
 
 ### Commandes
@@ -173,7 +175,6 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 à 4 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 5 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-5. Incrément 5 : importer les fichiers de règles existants (en signalant les règles orphelines), puis proposer de les supprimer.
 6. Incrément 6 : installation (fichier `.desktop`, icône, métadonnées), et choix du mode de distribution.
