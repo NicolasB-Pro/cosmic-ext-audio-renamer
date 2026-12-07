@@ -153,7 +153,11 @@ AudioRenamerCosmic/
 ├── i18n/fr/              # textes de l'interface (Fluent)
 ├── src/
 │   ├── main.rs           # lancement : langue, taille de la fenêtre ; tests du .desktop et des métadonnées
-│   ├── app.rs            # la fenêtre libcosmic : états, messages, vues
+│   ├── app/              # la fenêtre libcosmic
+│   │   ├── mod.rs        # états, messages, update, menu, ce que fait « Appliquer »
+│   │   ├── devices_page.rs  # page d'un type d'appareil : sorties et entrées
+│   │   ├── files_page.rs # page « Fichiers existants »
+│   │   └── tests.rs      # tests de la fenêtre (update et view, sans fenêtre)
 │   ├── compat.rs         # compatibilité (pur, testé)
 │   ├── import.rs         # fichiers écrits à la main : import, règles orphelines (pur, testé)
 │   ├── devices.rs        # lecture de pw-dump (pur, testé)

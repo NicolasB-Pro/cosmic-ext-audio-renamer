@@ -14,6 +14,22 @@ use zbus::zvariant::{OwnedObjectPath, Value};
 
 const RULES_FILE: &str = "wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf";
 
+/// What "Apply" does, prepared by the interface.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Changes {
+    /// Every rename to write: the rules file is written in whole.
+    pub renames: Renames,
+    pub aliases: Vec<AliasChange>,
+    /// Bluetooth devices to connect again once WirePlumber restarted.
+    pub reconnect: Vec<String>,
+    /// Targets of the outputs and inputs to wait for after the restart.
+    pub expected: BTreeSet<String>,
+    /// Files written by hand to disable (`.conf.bak`).
+    pub disable: Vec<String>,
+    /// The rules file as read by the scan: nothing is written if it changed.
+    pub rules_at_scan: Option<String>,
+}
+
 /// Result of a scan, sent to the interface.
 #[derive(Debug, Clone)]
 pub struct Scan {
@@ -93,7 +109,10 @@ async fn existing_files(spa_json_dump: bool) -> Vec<ExistingFile> {
         }
         let json = match output("spa-json-dump", &[&path.to_string_lossy()]).await {
             Some(json) => serde_json::from_str(&json).map_err(|e| e.to_string()),
-            None => Err(format!("spa-json-dump {}", path.display())),
+            None => Err(fl!(
+                "spa-json-dump-failed",
+                file = path.display().to_string()
+            )),
         };
         files.push(ExistingFile { name, json });
     }
@@ -116,12 +135,12 @@ fn rules_path() -> Option<PathBuf> {
 fn rules_dir() -> Result<PathBuf, String> {
     rules_path()
         .and_then(|p| p.parent().map(PathBuf::from))
-        .ok_or_else(|| "HOME n'est pas défini".to_owned())
+        .ok_or_else(|| fl!("no-home"))
 }
 
 /// The rules file as it is now; `None` when there is none yet.
 fn current_rules() -> Result<Option<String>, String> {
-    let path = rules_path().ok_or("HOME n'est pas défini")?;
+    let path = rules_path().ok_or_else(|| fl!("no-home"))?;
     match std::fs::read_to_string(&path) {
         Ok(content) => Ok(Some(content)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -129,27 +148,27 @@ fn current_rules() -> Result<Option<String>, String> {
     }
 }
 
-/// Writes the rules file, changes the Bluetooth aliases, restarts WirePlumber,
-/// connects the Bluetooth devices again (`reconnect`) so that their sound comes back
-/// at once, then waits for the outputs and inputs present before (`expected`
-/// targets) to come back.
+/// Writes the rules file, disables the files written by hand, changes the Bluetooth
+/// aliases, restarts WirePlumber, connects the Bluetooth devices again so that their
+/// sound comes back at once, then waits for the outputs and inputs to come back.
 ///
-/// Nothing is written if the rules file changed since the scan (`rules_at_scan`), or
-/// if a file to disable cannot be: everything is checked first.
-pub async fn apply(
-    content: String,
-    aliases: Vec<AliasChange>,
-    reconnect: Vec<String>,
-    expected: BTreeSet<String>,
-    disable: Vec<String>,
-    rules_at_scan: Option<String>,
-) -> Result<(), String> {
-    let renames = check_disable(&disable)?;
+/// Nothing is written if the rules file changed since the scan, or if a file to
+/// disable cannot be: everything is checked first.
+pub async fn apply(changes: Changes) -> Result<(), String> {
+    let Changes {
+        renames,
+        aliases,
+        reconnect,
+        expected,
+        disable,
+        rules_at_scan,
+    } = changes;
+    let disabled = check_disable(&disable)?;
     if current_rules()? != rules_at_scan {
         return Err(fl!("rules-changed"));
     }
-    write_rules(&content)?;
-    for (from, to) in renames {
+    write_rules(&rules::render(&renames))?;
+    for (from, to) in disabled {
         std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
     }
 
@@ -161,7 +180,7 @@ pub async fn apply(
     } else {
         zbus::Connection::system()
             .await
-            .map_err(|e| errors.push(format!("BlueZ : {e}")))
+            .map_err(|e| errors.push(fl!("bluez-error", error = e.to_string())))
             .ok()
     };
     if let Some(connection) = &bluez {
@@ -239,7 +258,7 @@ async fn wait_for(expected: &BTreeSet<String>) {
 /// Writes a temporary file, forces it onto the disk, then renames it: the rules file
 /// is never half written, even after a power cut.
 fn write_rules(content: &str) -> Result<(), String> {
-    let path = rules_path().ok_or("HOME n'est pas défini")?;
+    let path = rules_path().ok_or_else(|| fl!("no-home"))?;
     let error = |e: std::io::Error| format!("{}: {e}", path.display());
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(error)?;
@@ -279,11 +298,11 @@ async fn restart_wireplumber() -> Result<(), String> {
         .args(["--user", "restart", "wireplumber"])
         .status()
         .await
-        .map_err(|e| format!("systemctl: {e}"))?;
+        .map_err(|e| fl!("restart-failed", error = e.to_string()))?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!("systemctl --user restart wireplumber: {status}"))
+        Err(fl!("restart-failed", error = status.to_string()))
     }
 }
 
@@ -337,7 +356,7 @@ async fn bluetooth_path(
         .into_iter()
         .find(|device| device.address == address)
         .map(|device| device.path)
-        .ok_or_else(|| format!("BlueZ : appareil {address} introuvable"))
+        .ok_or_else(|| fl!("bluetooth-not-found", address = address))
 }
 
 /// Address → announced name of the devices known to BlueZ; empty without BlueZ.
@@ -367,7 +386,7 @@ where
         .call_method(Some("org.bluez"), path, Some(interface), method, body)
         .await
         .map(|_| ())
-        .map_err(|e| format!("BlueZ {method} : {e}"))
+        .map_err(|e| fl!("bluez-call-failed", method = method, error = e.to_string()))
 }
 
 /// Standard output of a command that succeeded, `None` otherwise (missing or failed).
