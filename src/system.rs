@@ -5,7 +5,7 @@ use crate::compat::{self, Probes, Report};
 use crate::devices::{self, Device};
 use crate::fl;
 use crate::import::{self, ExistingFile};
-use crate::rules::{self, BluetoothChange, Renames};
+use crate::rules::{self, AliasChange, Renames};
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::path::PathBuf;
@@ -32,18 +32,20 @@ pub struct Scan {
 }
 
 pub async fn scan() -> Scan {
-    let (dump, wireplumber, bluez, bluetooth_names, existing) = tokio::join!(
+    let (dump, wireplumber, bluez, bluetooth_names, spa_json_dump) = tokio::join!(
         output("pw-dump", &[]),
         output("wireplumber", &["--version"]),
         bluez_on_dbus(),
         bluetooth_names(),
-        existing_files(),
+        output("spa-json-dump", &["--help"]),
     );
     let report = compat::evaluate(&Probes {
         pipewire_running: dump.is_some(),
         wireplumber_version_output: wireplumber,
         bluez_on_dbus: bluez,
+        spa_json_dump: spa_json_dump.is_some(),
     });
+    let existing = existing_files(spa_json_dump.is_some()).await;
     let devices = match dump {
         Some(dump) => devices::parse(&dump).map_err(|e| e.to_string()),
         None => Ok(Vec::new()),
@@ -67,8 +69,9 @@ pub async fn scan() -> Scan {
     }
 }
 
-/// Reads the other `.conf` files of the application's folder with `spa-json-dump`.
-async fn existing_files() -> Vec<ExistingFile> {
+/// Reads the other `.conf` files of the application's folder with `spa-json-dump`;
+/// without it, they are listed as unreadable, with the reason.
+async fn existing_files(spa_json_dump: bool) -> Vec<ExistingFile> {
     let Ok(dir) = rules_dir() else {
         return Vec::new();
     };
@@ -83,6 +86,11 @@ async fn existing_files() -> Vec<ExistingFile> {
     let mut files = Vec::with_capacity(names.len());
     for name in names {
         let path = dir.join(&name);
+        if !spa_json_dump {
+            let json = Err(fl!("spa-json-dump-missing"));
+            files.push(ExistingFile { name, json });
+            continue;
+        }
         let json = match output("spa-json-dump", &[&path.to_string_lossy()]).await {
             Some(json) => serde_json::from_str(&json).map_err(|e| e.to_string()),
             None => Err(format!("spa-json-dump {}", path.display())),
@@ -122,14 +130,16 @@ fn current_rules() -> Result<Option<String>, String> {
 }
 
 /// Writes the rules file, changes the Bluetooth aliases, restarts WirePlumber,
-/// reconnects the Bluetooth devices so that they take their new name, then waits for
-/// the outputs and inputs present before (`expected` targets) to come back.
+/// connects the Bluetooth devices again (`reconnect`) so that their sound comes back
+/// at once, then waits for the outputs and inputs present before (`expected`
+/// targets) to come back.
 ///
 /// Nothing is written if the rules file changed since the scan (`rules_at_scan`), or
 /// if a file to disable cannot be: everything is checked first.
 pub async fn apply(
     content: String,
-    bluetooth: Vec<BluetoothChange>,
+    aliases: Vec<AliasChange>,
+    reconnect: Vec<String>,
     expected: BTreeSet<String>,
     disable: Vec<String>,
     rules_at_scan: Option<String>,
@@ -142,33 +152,74 @@ pub async fn apply(
     for (from, to) in renames {
         std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
     }
-    let bluez = match bluetooth.is_empty() {
-        true => None,
-        false => Some(
-            zbus::Connection::system()
-                .await
-                .map_err(|e| e.to_string())?,
-        ),
+
+    // From here on the rules are written: each Bluetooth step is tried, its errors
+    // are gathered, and WirePlumber is restarted whatever happens.
+    let mut errors = Vec::new();
+    let bluez = if aliases.is_empty() && reconnect.is_empty() {
+        None
+    } else {
+        zbus::Connection::system()
+            .await
+            .map_err(|e| errors.push(format!("BlueZ : {e}")))
+            .ok()
     };
     if let Some(connection) = &bluez {
-        for change in &bluetooth {
-            let Some(alias) = &change.alias else { continue };
-            let path = bluetooth_path(connection, &change.address).await?;
-            let body = ("org.bluez.Device1", "Alias", Value::from(alias.as_str()));
-            let properties = "org.freedesktop.DBus.Properties";
-            device_call(connection, &path, properties, "Set", &body).await?;
+        for change in &aliases {
+            if let Err(error) = set_alias(connection, &change.address, &change.alias).await {
+                errors.push(error);
+            }
         }
     }
     restart_wireplumber().await?;
     if let Some(connection) = &bluez {
-        for change in &bluetooth {
-            let path = bluetooth_path(connection, &change.address).await?;
-            device_call(connection, &path, "org.bluez.Device1", "Disconnect", &()).await?;
-            device_call(connection, &path, "org.bluez.Device1", "Connect", &()).await?;
+        for address in &reconnect {
+            if let Err(error) = connect(connection, address).await {
+                errors.push(error);
+            }
         }
     }
     wait_for(&expected).await;
-    Ok(())
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join(" ; "))
+    }
+}
+
+async fn set_alias(
+    connection: &zbus::Connection,
+    address: &str,
+    alias: &str,
+) -> Result<(), String> {
+    let path = bluetooth_path(connection, address).await?;
+    let body = ("org.bluez.Device1", "Alias", Value::from(alias));
+    device_call(
+        connection,
+        &path,
+        "org.freedesktop.DBus.Properties",
+        "Set",
+        &body,
+    )
+    .await
+}
+
+/// Connects a Bluetooth device without disconnecting it first. WirePlumber needs
+/// about a second after its restart to offer its audio profiles to BlueZ: until
+/// then BlueZ refuses ("Protocol not available"), so it is tried again every second,
+/// ten times at most. "Already connected" is a success.
+async fn connect(connection: &zbus::Connection, address: &str) -> Result<(), String> {
+    let path = bluetooth_path(connection, address).await?;
+    let mut last_error = String::new();
+    for _ in 0..10 {
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        match device_call(connection, &path, "org.bluez.Device1", "Connect", &()).await {
+            Ok(()) => return Ok(()),
+            Err(error) if error.contains("AlreadyConnected") => return Ok(()),
+            Err(error) => last_error = error,
+        }
+    }
+    Err(last_error)
 }
 
 /// A Bluetooth device can take about twenty seconds to come back after WirePlumber

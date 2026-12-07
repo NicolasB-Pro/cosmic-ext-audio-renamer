@@ -149,36 +149,37 @@ pub fn updated(
     renames
 }
 
-/// A Bluetooth device to reconnect after "Apply", and its new alias if it changes.
+/// A Bluetooth device whose alias changes at "Apply".
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BluetoothChange {
+pub struct AliasChange {
     pub address: String,
-    /// `Some("")` gives back the name the device announces (BlueZ resets the alias).
-    pub alias: Option<String>,
+    /// Empty: BlueZ gives back the name the device announces.
+    pub alias: String,
 }
 
-/// The present Bluetooth devices whose rules change. The alias is the name of the
+/// The present Bluetooth devices whose alias changes. The alias is the name of the
 /// output, otherwise that of the input.
-pub fn bluetooth_changes(
-    devices: &[Device],
-    before: &Renames,
-    after: &Renames,
-) -> Vec<BluetoothChange> {
+pub fn alias_changes(devices: &[Device], before: &Renames, after: &Renames) -> Vec<AliasChange> {
     devices
         .iter()
         .filter(|d| d.kind == Kind::Bluetooth)
         .filter_map(|device| {
-            let targets: Vec<String> = device.endpoints.iter().map(|e| target(device, e)).collect();
-            if targets.iter().all(|t| before.get(t) == after.get(t)) {
-                return None;
-            }
-            let alias_before = alias(device, before);
             let alias_after = alias(device, after);
-            Some(BluetoothChange {
+            (alias(device, before) != alias_after).then_some(AliasChange {
                 address: bluetooth_address(&device.name)?,
-                alias: (alias_before != alias_after).then(|| alias_after.unwrap_or_default()),
+                alias: alias_after.unwrap_or_default(),
             })
         })
+        .collect()
+}
+
+/// The addresses of the Bluetooth devices present: they are connected again once
+/// WirePlumber restarted, so that their sound comes back at once.
+pub fn bluetooth_addresses(devices: &[Device]) -> Vec<String> {
+    devices
+        .iter()
+        .filter(|d| d.kind == Kind::Bluetooth)
+        .filter_map(|d| bluetooth_address(&d.name))
         .collect()
 }
 
@@ -532,30 +533,29 @@ mod tests {
             (output.clone(), named("Enceintes")),
         ]);
         assert_eq!(
-            bluetooth_changes(&devices, &Renames::new(), &after),
-            [BluetoothChange {
+            alias_changes(&devices, &Renames::new(), &after),
+            [AliasChange {
                 address: "00:11:22:33:44:55".into(),
-                alias: Some("Enceintes".into())
+                alias: "Enceintes".into()
             }]
         );
         let input_only = Renames::from([(input, named("Micro"))]);
         assert_eq!(
-            bluetooth_changes(&devices, &Renames::new(), &input_only)[0].alias,
-            Some("Micro".into())
+            alias_changes(&devices, &Renames::new(), &input_only)[0].alias,
+            "Micro"
+        );
+        assert_eq!(
+            alias_changes(&devices, &after, &input_only)[0].alias,
+            "Micro"
         );
         // Reset: BlueZ gives back the name the device announces.
         assert_eq!(
-            bluetooth_changes(&devices, &after, &input_only)[0].alias,
-            Some("Micro".into())
-        );
-        assert_eq!(
-            bluetooth_changes(&devices, &input_only, &Renames::new())[0].alias,
-            Some(String::new())
+            alias_changes(&devices, &input_only, &Renames::new())[0].alias,
+            ""
         );
     }
 
-    #[test]
-    fn only_the_modified_bluetooth_devices_are_reconnected() {
+    fn other_bluetooth_and_usb() -> [Device; 3] {
         let other = Device {
             name: "bluez_card.66_77_88_99_AA_BB".into(),
             description: "Casque".into(),
@@ -574,13 +574,18 @@ mod tests {
                 Direction::Output,
             )],
         };
-        let devices = [speakers(), other, usb];
+        [speakers(), other, usb]
+    }
+
+    #[test]
+    fn only_bluetooth_devices_whose_name_changes_get_a_new_alias() {
+        let devices = other_bluetooth_and_usb();
         let before = Renames::from([(
             "~bluez_output.66_77_88_99_AA_BB.*".to_owned(),
             named("Casque"),
         )]);
 
-        // A USB output only: no Bluetooth device is touched.
+        // A USB output only: no alias changes.
         let usb_only = updated(
             &before,
             [(
@@ -588,7 +593,7 @@ mod tests {
                 Some(named("Bureau")),
             )],
         );
-        assert!(bluetooth_changes(&devices, &before, &usb_only).is_empty());
+        assert!(alias_changes(&devices, &before, &usb_only).is_empty());
 
         // One of the two Bluetooth devices: only this one.
         let speakers_only = updated(
@@ -598,13 +603,13 @@ mod tests {
                 Some(named("Enceintes")),
             )],
         );
-        let changes = bluetooth_changes(&devices, &before, &speakers_only);
+        let changes = alias_changes(&devices, &before, &speakers_only);
         let addresses: Vec<&str> = changes.iter().map(|c| c.address.as_str()).collect();
         assert_eq!(addresses, ["00:11:22:33:44:55"]);
     }
 
     #[test]
-    fn bluetooth_type_change_reconnects_without_changing_the_alias() {
+    fn a_type_change_does_not_change_the_alias() {
         let devices = [speakers()];
         let output = "~bluez_output.00_11_22_33_44_55.*".to_owned();
         let before = Renames::from([(output.clone(), named("Enceintes"))]);
@@ -615,13 +620,14 @@ mod tests {
                 form_factor: Some(FormFactor::Speaker),
             },
         )]);
+        assert!(alias_changes(&devices, &before, &after).is_empty());
+    }
+
+    #[test]
+    fn every_bluetooth_device_present_is_connected_again() {
         assert_eq!(
-            bluetooth_changes(&devices, &before, &after),
-            [BluetoothChange {
-                address: "00:11:22:33:44:55".into(),
-                alias: None
-            }]
+            bluetooth_addresses(&other_bluetooth_and_usb()),
+            ["00:11:22:33:44:55", "66:77:88:99:AA:BB"]
         );
-        assert!(bluetooth_changes(&devices, &after, &after).is_empty());
     }
 }

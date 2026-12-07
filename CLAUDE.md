@@ -180,9 +180,8 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 à 7 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 8 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-8. Incrément 8 : compatibilité (« Appliquer » va jusqu'au bout malgré une erreur Bluetooth ; `spa-json-dump` absent signalé).
 9. Incrément 9 : lisibilité (erreurs de `system.rs` traduites par `fl!()`, structure `Changes`, `app.rs` découpé).
 10. Incrément 10 : optimisation (binaire allégé, moins d'appels D-Bus).
 11. Incrément 11 : distribution (`.deb` ou Flatpak), interface en anglais, et nom du dépôt à aligner sur le paquet.

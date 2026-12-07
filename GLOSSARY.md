@@ -22,7 +22,7 @@ Si un nouveau terme apparaît, on l'ajoute ici avant de l'utiliser dans le code.
 | renommage | `rename` (`Rename`, `Renames`) | Ce que l'utilisateur change sur une sortie ou une entrée : nom affiché et type. Enregistré dans le fichier de règles. |
 | cible | `target` | Valeur de `node.name` qu'une règle vise. Pour le Bluetooth, une expression régulière (`~bluez_output.00_11_….*`) qui garde la partie stable du nom. |
 | modification en attente | `edit` (`Edit`) | Ce qui est saisi dans la fenêtre, pas encore appliqué. |
-| appliquer | `apply` | Écrire le fichier de règles, changer l'alias BlueZ, relancer WirePlumber, reconnecter les appareils Bluetooth. |
+| appliquer | `apply` | Écrire le fichier de règles, changer l'alias BlueZ, relancer WirePlumber, reconnecter les appareils Bluetooth (sans les déconnecter). |
 | rétablir | `reset` | Retirer le renommage d'une sortie ou d'une entrée : elle reprend son nom et son type d'origine au prochain « Appliquer ». |
 | page | `page` | Ce que montre la fenêtre pour un type d'appareil, choisi dans le menu de gauche (`nav_bar`). |
 | fichier existant | `existing file` (`ExistingFile`) | Un fichier `.conf` de `wireplumber.conf.d/` écrit à la main, pas par l'application. |
