@@ -45,7 +45,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Lecture des appareils | **`pw-dump`** (JSON lu avec `serde` + `serde_json`) | Pas de C à compiler, code simple |
 | BlueZ (présence, alias, reconnexion) | **zbus** 5 (`default-features = false`, feature `tokio`) | D-Bus en Rust pur, déjà utilisé par COSMIC |
 | Relance de WirePlumber | `systemctl --user restart wireplumber` | Un seul appel |
-| Tâches en arrière-plan | **tokio** (features `process`, `time`) | Exécuteur de libcosmic ; `time` pour attendre que WirePlumber recrée les sorties après sa relance |
+| Tâches en arrière-plan | **tokio** (features `process`, `time`) | Exécuteur de libcosmic ; `time` pour attendre le retour des sorties après la relance de WirePlumber |
 | Textes de l'interface | **i18n-embed** + **i18n-embed-fl** (Fluent), comme le modèle officiel ; français seul pour l'instant, dans `i18n/fr/` | Ajouter une langue sans toucher au code |
 | Langue du code | **Anglais**. Les termes métier ont leur équivalent FR ↔ EN dans [GLOSSARY.md](GLOSSARY.md) | — |
 | Langue des commits, des branches et de l'interface | **Français** | — |
