@@ -153,7 +153,11 @@ AudioRenamerCosmic/
 ├── i18n/fr/              # textes de l'interface (Fluent)
 ├── src/
 │   ├── main.rs           # lancement : langue, taille de la fenêtre ; tests du .desktop et des métadonnées
-│   ├── app.rs            # la fenêtre libcosmic : états, messages, vues
+│   ├── app/              # la fenêtre libcosmic
+│   │   ├── mod.rs        # états, messages, update, menu, ce que fait « Appliquer »
+│   │   ├── devices_page.rs  # page d'un type d'appareil : sorties et entrées
+│   │   ├── files_page.rs # page « Fichiers existants »
+│   │   └── tests.rs      # tests de la fenêtre (update et view, sans fenêtre)
 │   ├── compat.rs         # compatibilité (pur, testé)
 │   ├── import.rs         # fichiers écrits à la main : import, règles orphelines (pur, testé)
 │   ├── devices.rs        # lecture de pw-dump (pur, testé)
@@ -180,8 +184,7 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 à 8 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 9 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-9. Incrément 9 : lisibilité (erreurs de `system.rs` traduites par `fl!()`, structure `Changes`, `app.rs` découpé).
 10. Incrément 10 : optimisation (binaire allégé, moins d'appels D-Bus).
 11. Incrément 11 : distribution (`.deb` ou Flatpak), interface en anglais, et nom du dépôt à aligner sur le paquet.
