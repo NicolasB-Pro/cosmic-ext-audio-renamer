@@ -20,3 +20,6 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 git = "https://github.com/pop-os/libcosmic.git"
 rev = "9db0f26883cc82fc8e9e2802d1e4aed656361531"
 features = ["wgpu"]
+
+[profile.release]
+strip = true

@@ -53,6 +53,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Lecture des fichiers existants | **`spa-json-dump`** (PipeWire, paquet `pipewire-bin` comme `pw-dump`) convertit le SPA-JSON en JSON, lu avec `serde_json` | Le vrai parseur de PipeWire, sans dépendance ni parseur écrit à la main |
 | Expressions régulières (`~` de WirePlumber) | **regex-lite** | Petite, rapide à compiler, suffisante pour des noms techniques |
 | Outil de tâches | **`just`** (`justfile`) : `check`, `validate`, `install`, `uninstall` | Comme le modèle officiel et les apps COSMIC |
+| Profil `release` | `strip = true` (binaire de 33 Mo au lieu de 46) | `lto` mesuré sans gain |
 | Installation | **`just install`** dans `~/.local` (binaire, `.desktop`, icône, métadonnées AppStream), sans `sudo` ; `just uninstall` | Installer pour soi sans toucher au système |
 | Licence | **GPL-3.0-only** (`LICENSE`) | Comme les apps COSMIC de System76 |
 | Format des règles | Fichier de WirePlumber 0.5 écrit en **JSON strict** (le SPA-JSON l'accepte) : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Le numéro 90 passe après les fichiers écrits à la main ; relu avec `serde_json`, sans parseur SPA-JSON |
