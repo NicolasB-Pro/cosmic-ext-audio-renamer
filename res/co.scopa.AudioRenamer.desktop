@@ -1,10 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Renommer les appareils audio
-Comment=Renommer les sorties et entrées audio (Bluetooth, USB, HDMI), pour le bureau COSMIC™
+Name=Audio Device Renamer
+Name[fr]=Renommer les appareils audio
+Comment=Rename audio outputs and inputs (Bluetooth, USB, HDMI), for the COSMIC™ desktop
+Comment[fr]=Renommer les sorties et entrées audio (Bluetooth, USB, HDMI), pour le bureau COSMIC™
 Exec=cosmic-ext-audio-renamer
 Icon=co.scopa.AudioRenamer
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=son;audio;bluetooth;enceintes;casque;micro;renommer;pipewire;wireplumber;
+Keywords=sound;audio;bluetooth;speakers;headphones;microphone;rename;pipewire;wireplumber;
+Keywords[fr]=son;audio;bluetooth;enceintes;casque;micro;renommer;pipewire;wireplumber;
 StartupNotify=true
