@@ -23,7 +23,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 - Elle ne touche à **aucun fichier système** et ne demande jamais `sudo`.
 - Elle ne modifie **pas les `nick`** (par exemple le nom de l'écran lu par le câble HDMI) : seulement le nom affiché (`description`), le type (`form-factor`) et l'icône (`icon-name`).
 - Elle ne gère pas PulseAudio : sur un système sans PipeWire, elle affiche ce qui manque.
-- Elle ne peut pas changer l'icône du panneau Bluetooth : elle vient de la classe que l'appareil annonce lui-même.
+- Elle ne peut pas changer ce qui vient de la **classe Bluetooth** que l'appareil annonce lui-même : l'icône du panneau Bluetooth, et le **nom du port** (« Casque audio » dans « Casque audio - Enceintes »). Changer la classe en cache dans BlueZ ne tient pas : l'appareil la renvoie à chaque connexion (testé le 2026-12-07, voir [DECISIONS.md](DECISIONS.md)).
 
 ### Nom et marque
 
