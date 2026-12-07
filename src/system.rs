@@ -48,11 +48,10 @@ pub struct Scan {
 }
 
 pub async fn scan() -> Scan {
-    let (dump, wireplumber, bluez, bluetooth_names, spa_json_dump) = tokio::join!(
+    let (dump, wireplumber, (bluez, bluetooth_names), spa_json_dump) = tokio::join!(
         output("pw-dump", &[]),
         output("wireplumber", &["--version"]),
-        bluez_on_dbus(),
-        bluetooth_names(),
+        bluez(),
         output("spa-json-dump", &["--help"]),
     );
     let report = compat::evaluate(&Probes {
@@ -183,19 +182,40 @@ pub async fn apply(changes: Changes) -> Result<(), String> {
             .map_err(|e| errors.push(fl!("bluez-error", error = e.to_string())))
             .ok()
     };
+    // The BlueZ devices are listed once: their D-Bus paths do not change when
+    // WirePlumber restarts.
+    let paths: HashMap<String, OwnedObjectPath> = match &bluez {
+        Some(connection) => match bluez_devices(connection).await {
+            Ok(devices) => devices.into_iter().map(|d| (d.address, d.path)).collect(),
+            Err(error) => {
+                errors.push(error);
+                HashMap::new()
+            }
+        },
+        None => HashMap::new(),
+    };
+    let path = |address: &str| {
+        paths
+            .get(address)
+            .ok_or_else(|| fl!("bluetooth-not-found", address = address))
+    };
     if let Some(connection) = &bluez {
         for change in &aliases {
-            if let Err(error) = set_alias(connection, &change.address, &change.alias).await {
-                errors.push(error);
-            }
+            let result = match path(&change.address) {
+                Ok(path) => set_alias(connection, path, &change.alias).await,
+                Err(error) => Err(error),
+            };
+            errors.extend(result.err());
         }
     }
     restart_wireplumber().await?;
     if let Some(connection) = &bluez {
         for address in &reconnect {
-            if let Err(error) = connect(connection, address).await {
-                errors.push(error);
-            }
+            let result = match path(address) {
+                Ok(path) => connect(connection, path).await,
+                Err(error) => Err(error),
+            };
+            errors.extend(result.err());
         }
     }
     wait_for(&expected).await;
@@ -208,14 +228,13 @@ pub async fn apply(changes: Changes) -> Result<(), String> {
 
 async fn set_alias(
     connection: &zbus::Connection,
-    address: &str,
+    path: &OwnedObjectPath,
     alias: &str,
 ) -> Result<(), String> {
-    let path = bluetooth_path(connection, address).await?;
     let body = ("org.bluez.Device1", "Alias", Value::from(alias));
     device_call(
         connection,
-        &path,
+        path,
         "org.freedesktop.DBus.Properties",
         "Set",
         &body,
@@ -227,12 +246,11 @@ async fn set_alias(
 /// about a second after its restart to offer its audio profiles to BlueZ: until
 /// then BlueZ refuses ("Protocol not available"), so it is tried again every second,
 /// ten times at most. "Already connected" is a success.
-async fn connect(connection: &zbus::Connection, address: &str) -> Result<(), String> {
-    let path = bluetooth_path(connection, address).await?;
+async fn connect(connection: &zbus::Connection, path: &OwnedObjectPath) -> Result<(), String> {
     let mut last_error = String::new();
     for _ in 0..10 {
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-        match device_call(connection, &path, "org.bluez.Device1", "Connect", &()).await {
+        match device_call(connection, path, "org.bluez.Device1", "Connect", &()).await {
             Ok(()) => return Ok(()),
             Err(error) if error.contains("AlreadyConnected") => return Ok(()),
             Err(error) => last_error = error,
@@ -346,30 +364,30 @@ async fn bluez_devices(connection: &zbus::Connection) -> Result<Vec<BluezDevice>
         .collect())
 }
 
-/// D-Bus path of the BlueZ device with this address (`/org/bluez/hci0/dev_…`).
-async fn bluetooth_path(
-    connection: &zbus::Connection,
-    address: &str,
-) -> Result<OwnedObjectPath, String> {
-    bluez_devices(connection)
-        .await?
-        .into_iter()
-        .find(|device| device.address == address)
-        .map(|device| device.path)
-        .ok_or_else(|| fl!("bluetooth-not-found", address = address))
-}
-
-/// Address → announced name of the devices known to BlueZ; empty without BlueZ.
-async fn bluetooth_names() -> HashMap<String, String> {
+/// Whether BlueZ is on the system D-Bus, and the announced name of its devices
+/// (address → `Name`), with one connection. The devices are only asked for when
+/// BlueZ runs, so that the call does not start it.
+async fn bluez() -> (bool, HashMap<String, String>) {
     let Ok(connection) = zbus::Connection::system().await else {
-        return HashMap::new();
+        return (false, HashMap::new());
     };
-    bluez_devices(&connection)
+    let running = async {
+        let dbus = zbus::fdo::DBusProxy::new(&connection).await.ok()?;
+        let name = zbus::names::BusName::try_from("org.bluez").ok()?;
+        dbus.name_has_owner(name).await.ok()
+    }
+    .await
+    .unwrap_or(false);
+    if !running {
+        return (false, HashMap::new());
+    }
+    let names = bluez_devices(&connection)
         .await
         .unwrap_or_default()
         .into_iter()
         .filter_map(|device| Some((device.address, device.name?)))
-        .collect()
+        .collect();
+    (true, names)
 }
 
 async fn device_call<B>(
@@ -395,15 +413,4 @@ async fn output(program: &str, args: &[&str]) -> Option<String> {
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-async fn bluez_on_dbus() -> bool {
-    async {
-        let connection = zbus::Connection::system().await.ok()?;
-        let dbus = zbus::fdo::DBusProxy::new(&connection).await.ok()?;
-        let name = zbus::names::BusName::try_from("org.bluez").ok()?;
-        dbus.name_has_owner(name).await.ok()
-    }
-    .await
-    .unwrap_or(false)
 }
