@@ -45,17 +45,17 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Lecture des appareils | **`pw-dump`** (JSON lu avec `serde` + `serde_json`) | Pas de C à compiler, code simple |
 | BlueZ (présence, alias, reconnexion) | **zbus** 5 (`default-features = false`, feature `tokio`) | D-Bus en Rust pur, déjà utilisé par COSMIC |
 | Relance de WirePlumber | `systemctl --user restart wireplumber` | Un seul appel |
-| Tâches en arrière-plan | **tokio** (feature `process`) | Exécuteur de libcosmic |
+| Tâches en arrière-plan | **tokio** (features `process`, `time`) | Exécuteur de libcosmic ; `time` pour attendre que WirePlumber recrée les sorties après sa relance |
 | Textes de l'interface | **i18n-embed** + **i18n-embed-fl** (Fluent), comme le modèle officiel ; français seul pour l'instant, dans `i18n/fr/` | Ajouter une langue sans toucher au code |
 | Langue du code | **Anglais**. Les termes métier ont leur équivalent FR ↔ EN dans [GLOSSARY.md](GLOSSARY.md) | — |
 | Langue des commits, des branches et de l'interface | **Français** | — |
-| Format des règles | Fichier SPA-JSON de WirePlumber 0.5 : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Format de WirePlumber 0.5 ; le numéro 90 passe après les fichiers écrits à la main |
+| Coverage | **cargo-llvm-cov**, au moins **85 %** des lignes, sans `system.rs` ni `main.rs` ; mesuré et donné à chaque incrément, des tests ajoutés s'il descend en dessous | `system.rs` ne se teste pas sans PipeWire ni BlueZ ; l'interface se teste par `update` et `view` |
+| Format des règles | Fichier de WirePlumber 0.5 écrit en **JSON strict** (le SPA-JSON l'accepte) : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Le numéro 90 passe après les fichiers écrits à la main ; relu avec `serde_json`, sans parseur SPA-JSON |
 
 ### À décider (ne rien supposer, demander)
 
 | Sujet | Piste actuelle | Statut |
 |---|---|---|
-| Coverage | `cargo-llvm-cov`, seuil de 80 % comme pour Échelle | À décider |
 | Lecture des fichiers existants (import, incrément 4) | Lire le SPA-JSON : parseur écrit à la main ou crate | À décider |
 | Installation | `.desktop`, icône, `cargo install`, paquet `.deb` ou Flatpak | À décider |
 | Outil de tâches | `cargo` seul pour l'instant ; `just` (utilisé par les apps COSMIC) si les commandes se multiplient | À décider |
@@ -103,7 +103,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 
 - Toute nouvelle fonctionnalité est testée.
 - **Un test doit pouvoir échouer si la fonctionnalité casse** : pas de test d'une constante comparée à son littéral ni d'un texte fixe.
-- **Les règles sont des fonctions pures**, testées par des tests unitaires (module `#[cfg(test)]` du fichier) : lecture de `pw-dump` (`devices.rs`), compatibilité (`compat.rs`), écriture des règles…
+- **Les règles sont des fonctions pures**, testées par des tests unitaires (module `#[cfg(test)]` du fichier) : lecture de `pw-dump` (`devices.rs`), compatibilité (`compat.rs`), écriture et lecture du fichier de règles (`rules.rs`).
 - **Tout ce qui touche au système** (commandes, D-Bus, fichiers) est isolé dans `system.rs`, le plus mince possible. Il se vérifie en lançant l'application.
 - Les tests n'ont jamais besoin de PipeWire, de BlueZ, ni d'écrire dans `~/.config` : les données de test sont dans `tests/fixtures/`.
 - Les données de test sont **anonymisées** (adresses Bluetooth, numéros de série).
@@ -112,6 +112,11 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 
 - `cargo fmt` et `cargo clippy --all-targets -- -D warnings` sans aucun warning.
 - Les linters et les tests passent avant toute demande de merge.
+
+### Coverage
+
+- Mesuré avec `cargo llvm-cov` (commande dans le README), sans `system.rs` ni `main.rs`.
+- **Au moins 85 % des lignes.** Le chiffre est donné à l'utilisateur à chaque incrément ; s'il descend en dessous, on ajoute des tests (qui peuvent échouer, voir plus haut).
 
 ### Sécurité et données
 
@@ -145,6 +150,7 @@ AudioRenamerCosmic/
 │   ├── app.rs            # la fenêtre libcosmic : états, messages, vues
 │   ├── compat.rs         # compatibilité (pur, testé)
 │   ├── devices.rs        # lecture de pw-dump (pur, testé)
+│   ├── rules.rs          # fichier de règles, renommages, alias Bluetooth (pur, testé)
 │   ├── system.rs         # commandes et D-Bus (seul module qui touche au système)
 │   └── i18n.rs           # macro fl!()
 └── tests/fixtures/       # données de test anonymisées (pw-dump.json)

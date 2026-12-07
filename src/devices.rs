@@ -28,6 +28,8 @@ pub struct Endpoint {
     /// Name shown in the sound settings.
     pub description: String,
     pub direction: Direction,
+    /// `device.form-factor` of the node, otherwise of its device.
+    pub form_factor: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,7 +76,8 @@ struct Profile {
 pub fn parse(pw_dump: &str) -> Result<Vec<Device>, serde_json::Error> {
     let objects: Vec<Object> = serde_json::from_str(pw_dump)?;
 
-    let mut devices: Vec<(u64, Device)> = objects
+    // (id, form factor, device)
+    let mut devices: Vec<(u64, Option<&str>, Device)> = objects
         .iter()
         .filter(|o| o.object_type.ends_with(":Device"))
         .filter_map(|o| Some((o.id, o.info.as_ref()?)))
@@ -82,6 +85,7 @@ pub fn parse(pw_dump: &str) -> Result<Vec<Device>, serde_json::Error> {
         .filter_map(|(id, info)| {
             Some((
                 id,
+                text(&info.props, "device.form-factor"),
                 Device {
                     name: text(&info.props, "device.name")?.to_owned(),
                     description: text(&info.props, "device.description")
@@ -107,18 +111,23 @@ pub fn parse(pw_dump: &str) -> Result<Vec<Device>, serde_json::Error> {
         ) else {
             continue;
         };
-        if let Some((_, device)) = devices.iter_mut().find(|(id, _)| *id == device_id) {
+        if let Some((_, device_form_factor, device)) =
+            devices.iter_mut().find(|(id, _, _)| *id == device_id)
+        {
             device.endpoints.push(Endpoint {
                 node_name: node_name.to_owned(),
                 description: text(&info.props, "node.description")
                     .unwrap_or(node_name)
                     .to_owned(),
                 direction,
+                form_factor: text(&info.props, "device.form-factor")
+                    .or(*device_form_factor)
+                    .map(str::to_owned),
             });
         }
     }
 
-    let mut devices: Vec<Device> = devices.into_iter().map(|(_, device)| device).collect();
+    let mut devices: Vec<Device> = devices.into_iter().map(|(_, _, device)| device).collect();
     devices.sort_by(|a, b| (a.kind, &a.description).cmp(&(b.kind, &b.description)));
     Ok(devices)
 }
@@ -229,6 +238,7 @@ mod tests {
                             .into(),
                     description: "Arctis Nova Pro Stéréo analogique".into(),
                     direction: Direction::Output,
+                    form_factor: None,
                 },
                 Endpoint {
                     node_name:
@@ -236,6 +246,7 @@ mod tests {
                             .into(),
                     description: "Arctis Nova Pro Mono".into(),
                     direction: Direction::Input,
+                    form_factor: None,
                 },
             ]
         );
@@ -277,7 +288,32 @@ mod tests {
                 node_name: "alsa_output.x".into(),
                 description: "alsa_output.x".into(),
                 direction: Direction::Output,
+                form_factor: None,
             }]
+        );
+    }
+
+    #[test]
+    fn form_factor_comes_from_the_node_then_from_its_device() {
+        let devices = parse(FIXTURE).unwrap();
+        let webcam = device(
+            &devices,
+            "alsa_card.usb-046d_C922_Pro_Stream_Webcam_0000SERIAL-02",
+        );
+        assert_eq!(webcam.endpoints[0].form_factor.as_deref(), Some("webcam"));
+
+        let json = r#"[
+          {"id": 1, "type": "PipeWire:Interface:Device",
+           "info": {"props": {"media.class": "Audio/Device", "device.name": "bluez_card.x",
+                              "device.api": "bluez5", "device.form-factor": "headset"}}},
+          {"id": 2, "type": "PipeWire:Interface:Node",
+           "info": {"props": {"media.class": "Audio/Sink", "node.name": "bluez_output.x.1",
+                              "device.id": 1, "device.form-factor": "speaker"}}}
+        ]"#;
+        let devices = parse(json).unwrap();
+        assert_eq!(
+            devices[0].endpoints[0].form_factor.as_deref(),
+            Some("speaker")
         );
     }
 

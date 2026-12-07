@@ -32,17 +32,19 @@ L'application vérifie tout cela au démarrage et affiche ce qui manque.
 | `cargo run` | Compiler et lancer l'application |
 | `cargo build --release` | Compiler la version optimisée (`target/release/cosmic-ext-audio-renamer`) |
 | `cargo test` | Lancer les tests (sans PipeWire ni BlueZ : données dans `tests/fixtures/`) |
+| `cargo llvm-cov --ignore-filename-regex '(system\|main)\.rs' --fail-under-lines 85` | Coverage des tests (sans `system.rs` ni `main.rs`), en échec sous 85 % des lignes ; il faut [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) (`cargo install cargo-llvm-cov`) |
 | `cargo fmt` | Formater le code (`cargo fmt --check` pour vérifier seulement) |
 | `cargo clippy --all-targets -- -D warnings` | Linter, sans aucun warning toléré |
 
 ## Ce que l'application modifie
 
-Pour l'instant (incrément 1), rien : elle lit seulement le système.
-
-À partir de l'incrément 2 :
+Quand on clique sur « Appliquer » (et seulement à ce moment-là) :
 - elle écrit un seul fichier, `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf`, et ne touche à aucun autre ;
-- elle change l'alias BlueZ des appareils Bluetooth renommés ;
-- elle relance WirePlumber (`systemctl --user restart wireplumber`) : le son est coupé quelques secondes.
+- elle change l'alias BlueZ des appareils Bluetooth renommés (le nom de la sortie, sinon celui de l'entrée) ;
+- elle relance WirePlumber (`systemctl --user restart wireplumber`) : le son est coupé quelques secondes ;
+- elle reconnecte les appareils Bluetooth dont les règles ont changé.
+
+Ce fichier est écrit en JSON strict (que WirePlumber accepte) : l'application le relit au démarrage. S'il a été modifié à la main et n'est plus lisible, « Appliquer » est désactivé.
 
 Pour tout annuler : supprimer ce fichier, puis relancer WirePlumber.
 
