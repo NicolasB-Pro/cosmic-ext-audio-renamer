@@ -3,9 +3,11 @@
 
 use crate::compat::{self, Probes, Report};
 use crate::devices::{self, Device};
-use crate::import::ExistingFile;
+use crate::fl;
+use crate::import::{self, ExistingFile};
 use crate::rules::{self, BluetoothChange, Renames};
 use std::collections::{BTreeSet, HashMap};
+use std::io::Write;
 use std::path::PathBuf;
 use tokio::process::Command;
 use zbus::zvariant::{OwnedObjectPath, Value};
@@ -20,6 +22,9 @@ pub struct Scan {
     pub devices: Result<Vec<Device>, String>,
     /// Renames saved in the rules file; `Err` holds a message when it is unreadable.
     pub rules: Result<Renames, String>,
+    /// The rules file as read by the scan (`None`: no file yet). "Apply" writes only
+    /// if it is still the same.
+    pub rules_file: Option<String>,
     /// Address → name the Bluetooth device announces (BlueZ `Name`). Empty without BlueZ.
     pub bluetooth_names: HashMap<String, String>,
     /// The other `.conf` files of `wireplumber.conf.d/`, sorted by name.
@@ -43,10 +48,20 @@ pub async fn scan() -> Scan {
         Some(dump) => devices::parse(&dump).map_err(|e| e.to_string()),
         None => Ok(Vec::new()),
     };
+    let (rules_file, rules) = match current_rules() {
+        Ok(None) => (None, Ok(Renames::new())),
+        Ok(Some(content)) => {
+            let shown = rules_path().unwrap_or_default();
+            let rules = rules::parse(&content).map_err(|e| format!("{}: {e}", shown.display()));
+            (Some(content), rules)
+        }
+        Err(error) => (None, Err(error)),
+    };
     Scan {
         report,
         devices,
-        rules: read_rules(),
+        rules,
+        rules_file,
         bluetooth_names,
         existing,
     }
@@ -54,7 +69,7 @@ pub async fn scan() -> Scan {
 
 /// Reads the other `.conf` files of the application's folder with `spa-json-dump`.
 async fn existing_files() -> Vec<ExistingFile> {
-    let Some(dir) = rules_path().and_then(|p| p.parent().map(PathBuf::from)) else {
+    let Ok(dir) = rules_dir() else {
         return Vec::new();
     };
     let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -90,12 +105,18 @@ fn rules_path() -> Option<PathBuf> {
     Some(config.join(RULES_FILE))
 }
 
-/// No file yet: no rename.
-fn read_rules() -> Result<Renames, String> {
+fn rules_dir() -> Result<PathBuf, String> {
+    rules_path()
+        .and_then(|p| p.parent().map(PathBuf::from))
+        .ok_or_else(|| "HOME n'est pas défini".to_owned())
+}
+
+/// The rules file as it is now; `None` when there is none yet.
+fn current_rules() -> Result<Option<String>, String> {
     let path = rules_path().ok_or("HOME n'est pas défini")?;
     match std::fs::read_to_string(&path) {
-        Ok(content) => rules::parse(&content).map_err(|e| format!("{}: {e}", path.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Renames::new()),
+        Ok(content) => Ok(Some(content)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
 }
@@ -103,14 +124,24 @@ fn read_rules() -> Result<Renames, String> {
 /// Writes the rules file, changes the Bluetooth aliases, restarts WirePlumber,
 /// reconnects the Bluetooth devices so that they take their new name, then waits for
 /// the outputs and inputs present before (`expected` targets) to come back.
+///
+/// Nothing is written if the rules file changed since the scan (`rules_at_scan`), or
+/// if a file to disable cannot be: everything is checked first.
 pub async fn apply(
     content: String,
     bluetooth: Vec<BluetoothChange>,
     expected: BTreeSet<String>,
     disable: Vec<String>,
+    rules_at_scan: Option<String>,
 ) -> Result<(), String> {
+    let renames = check_disable(&disable)?;
+    if current_rules()? != rules_at_scan {
+        return Err(fl!("rules-changed"));
+    }
     write_rules(&content)?;
-    disable_files(&disable)?;
+    for (from, to) in renames {
+        std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
     let bluez = match bluetooth.is_empty() {
         true => None,
         false => Some(
@@ -154,7 +185,8 @@ async fn wait_for(expected: &BTreeSet<String>) {
     }
 }
 
-/// Writes a temporary file, then renames it: the rules file is never half written.
+/// Writes a temporary file, forces it onto the disk, then renames it: the rules file
+/// is never half written, even after a power cut.
 fn write_rules(content: &str) -> Result<(), String> {
     let path = rules_path().ok_or("HOME n'est pas défini")?;
     let error = |e: std::io::Error| format!("{}: {e}", path.display());
@@ -162,29 +194,33 @@ fn write_rules(content: &str) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(error)?;
     }
     let temporary = path.with_extension("conf.tmp");
-    std::fs::write(&temporary, content).map_err(error)?;
+    let mut file = std::fs::File::create(&temporary).map_err(error)?;
+    file.write_all(content.as_bytes()).map_err(error)?;
+    file.sync_all().map_err(error)?;
     std::fs::rename(&temporary, &path).map_err(error)
 }
 
-/// Renames `X.conf` into `X.conf.bak` in the application's folder: WirePlumber only
-/// reads the `.conf` files. Never the application's own file, never elsewhere.
-fn disable_files(names: &[String]) -> Result<(), String> {
-    let dir = rules_path()
-        .and_then(|p| p.parent().map(PathBuf::from))
-        .ok_or("HOME n'est pas défini")?;
-    for name in names {
-        if name.contains('/') || !name.ends_with(".conf") || Some(name.as_str()) == own_file_name()
-        {
-            return Err(format!("{name} : nom de fichier refusé"));
-        }
-        let from = dir.join(name);
-        let to = dir.join(format!("{name}.bak"));
-        if to.exists() {
-            return Err(format!("{} existe déjà", to.display()));
-        }
-        std::fs::rename(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+/// The renames `X.conf` → `X.conf.bak` to do in the application's folder (WirePlumber
+/// only reads the `.conf` files), once every file is checked.
+fn check_disable(names: &[String]) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+    if let Some(name) = import::refused(names, own_file_name().unwrap_or_default()) {
+        return Err(fl!("disable-refused", name = name));
     }
-    Ok(())
+    let dir = rules_dir()?;
+    names
+        .iter()
+        .map(|name| {
+            let from = dir.join(name);
+            let to = dir.join(format!("{name}.bak"));
+            if !from.is_file() {
+                return Err(fl!("disable-missing", file = from.display().to_string()));
+            }
+            if to.exists() {
+                return Err(fl!("disable-exists", file = to.display().to_string()));
+            }
+            Ok((from, to))
+        })
+        .collect()
 }
 
 async fn restart_wireplumber() -> Result<(), String> {

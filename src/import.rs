@@ -80,6 +80,14 @@ impl FileReport {
     }
 }
 
+/// The first name that must not be disabled: not a plain `.conf` file name of the
+/// folder (no `/`, not hidden), or the application's own file.
+pub fn refused<'a>(names: &'a [String], own_file: &str) -> Option<&'a str> {
+    names.iter().map(String::as_str).find(|name| {
+        name.contains('/') || name.starts_with('.') || !name.ends_with(".conf") || *name == own_file
+    })
+}
+
 const SECTIONS: [&str; 2] = ["monitor.alsa.rules", "monitor.bluez.rules"];
 const NICKS: [&str; 2] = ["device.nick", "node.nick"];
 
@@ -526,6 +534,28 @@ mod tests {
                 "{json}"
             );
             assert!(!report.can_disable(), "{json}");
+        }
+    }
+
+    #[test]
+    fn only_plain_conf_files_of_the_folder_can_be_disabled() {
+        let own = "90-cosmic-ext-audio-renamer.conf";
+        let names = |list: &[&str]| list.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(refused(&names(&["51-a.conf", "52-b.conf"]), own), None);
+        for bad in [
+            own,
+            "../etc.conf",
+            "sub/x.conf",
+            ".conf",
+            ".hidden.conf",
+            "x.conf.bak",
+            "x",
+        ] {
+            assert_eq!(
+                refused(&names(&["51-a.conf", bad]), own),
+                Some(bad),
+                "{bad}"
+            );
         }
     }
 
