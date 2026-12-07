@@ -10,7 +10,7 @@ fn main() -> cosmic::iced::Result {
     i18n::init(&requested_languages);
 
     let settings = cosmic::app::Settings::default()
-        .size(cosmic::iced::Size::new(720.0, 680.0))
+        .size(cosmic::iced::Size::new(1000.0, 600.0))
         .size_limits(
             cosmic::iced::Limits::NONE
                 .min_width(360.0)
