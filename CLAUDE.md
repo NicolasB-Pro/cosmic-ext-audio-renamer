@@ -15,7 +15,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 
 1. Au démarrage, elle **vérifie la compatibilité** : PipeWire en marche, WirePlumber 0.5 ou plus récent, BlueZ (facultatif : sans lui, pas de Bluetooth).
 2. Elle **liste les appareils** par type, avec leurs sorties et leurs entrées.
-3. Pour chaque sortie ou entrée, on change le **nom** et le **type** (enceintes, casque, écran…), ce qui change l'icône. « Rétablir » remet les valeurs d'origine.
+3. Pour chaque sortie ou entrée, on change le **nom** et le **type** (enceintes, casque, écran…), ce qui change l'icône. Le **nom d'origine** est affiché quand il diffère. « Rétablir » remet les valeurs d'origine.
 4. « Appliquer » écrit **un seul fichier de règles** WirePlumber, qui appartient à l'application, met à jour l'**alias BlueZ** des appareils Bluetooth, relance WirePlumber et reconnecte les appareils Bluetooth.
 
 ### Ce qu'elle ne fait pas

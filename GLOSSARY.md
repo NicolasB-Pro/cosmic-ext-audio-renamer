@@ -13,6 +13,9 @@ Si un nouveau terme apparaît, on l'ajoute ici avant de l'utiliser dans le code.
 | type de sortie ou d'entrée | `form factor` | Enceintes, casque, écran… : ce que WirePlumber appelle `device.form-factor`, qui choisit aussi l'icône. |
 | nom technique | `name` (`device.name`, `node.name`) | Nom stable, qui ne change pas quand on renomme : `alsa_output.usb-…`, `bluez_card.00_11_…`. Les règles visent toujours ce nom. |
 | nom affiché | `description` | Nom montré dans les réglages du son. C'est lui qu'on renomme. |
+| nom d'origine | `original description` | Nom qu'une sortie ou une entrée aurait sans les règles de l'application : ce que donne « Rétablir ». ALSA : nom de la carte + profil ; Bluetooth : nom annoncé. |
+| profil | `profile description` (`device.profile.description`) | Partie du nom d'une sortie ALSA qui décrit le profil : « Stéréo analogique », « Mono ». |
+| nom annoncé | `name` (BlueZ `Name`) | Nom qu'un appareil Bluetooth annonce lui-même (« SW-208 »). L'alias le remplace dans l'affichage. |
 | surnom | `nick` | Nom court donné par le pilote (par exemple le nom de l'écran en HDMI). On n'y touche pas. |
 | alias | `alias` | Nom d'un appareil Bluetooth dans BlueZ, montré dans le panneau Bluetooth. |
 | règle | `rule` | Une entrée du fichier de configuration de WirePlumber : `matches` (quel appareil) et `update-props` (ce qui change). |

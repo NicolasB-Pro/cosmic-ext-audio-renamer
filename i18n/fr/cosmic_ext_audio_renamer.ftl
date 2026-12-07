@@ -49,3 +49,4 @@ apply-body = WirePlumber va être relancé : le son sera coupé quelques seconde
 applying = Application des modifications…
 apply-error = Les modifications n'ont pas toutes été appliquées : { $error }
 rules-error = Le fichier de règles de l'application est illisible, « Appliquer » est désactivé : { $error }
+original-name-line = Nom d'origine : { $name }

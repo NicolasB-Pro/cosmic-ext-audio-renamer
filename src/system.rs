@@ -4,6 +4,7 @@
 use crate::compat::{self, Probes, Report};
 use crate::devices::{self, Device};
 use crate::rules::{self, BluetoothChange, Renames};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use tokio::process::Command;
 use zbus::zvariant::{OwnedObjectPath, Value};
@@ -18,13 +19,16 @@ pub struct Scan {
     pub devices: Result<Vec<Device>, String>,
     /// Renames saved in the rules file; `Err` holds a message when it is unreadable.
     pub rules: Result<Renames, String>,
+    /// Address → name the Bluetooth device announces (BlueZ `Name`). Empty without BlueZ.
+    pub bluetooth_names: HashMap<String, String>,
 }
 
 pub async fn scan() -> Scan {
-    let (dump, wireplumber, bluez) = tokio::join!(
+    let (dump, wireplumber, bluez, bluetooth_names) = tokio::join!(
         output("pw-dump", &[]),
         output("wireplumber", &["--version"]),
         bluez_on_dbus(),
+        bluetooth_names(),
     );
     let report = compat::evaluate(&Probes {
         pipewire_running: dump.is_some(),
@@ -39,6 +43,7 @@ pub async fn scan() -> Scan {
         report,
         devices,
         rules: read_rules(),
+        bluetooth_names,
     }
 }
 
@@ -120,11 +125,14 @@ async fn restart_wireplumber() -> Result<(), String> {
     }
 }
 
-/// D-Bus path of the BlueZ device with this address (`/org/bluez/hci0/dev_…`).
-async fn bluetooth_path(
-    connection: &zbus::Connection,
-    address: &str,
-) -> Result<OwnedObjectPath, String> {
+/// A device known to BlueZ (`org.bluez.Device1`).
+struct BluezDevice {
+    path: OwnedObjectPath,
+    address: String,
+    name: Option<String>,
+}
+
+async fn bluez_devices(connection: &zbus::Connection) -> Result<Vec<BluezDevice>, String> {
     let manager = zbus::fdo::ObjectManagerProxy::builder(connection)
         .destination("org.bluez")
         .and_then(|b| b.path("/"))
@@ -136,18 +144,51 @@ async fn bluetooth_path(
         .get_managed_objects()
         .await
         .map_err(|e| e.to_string())?;
-    objects
+    Ok(objects
         .into_iter()
-        .find(|(_, interfaces)| {
-            interfaces
+        .filter_map(|(path, interfaces)| {
+            let (_, props) = interfaces
                 .iter()
-                .find(|(name, _)| name.as_str() == "org.bluez.Device1")
-                .and_then(|(_, props)| props.get("Address"))
-                .and_then(|value| <&str>::try_from(value).ok())
-                == Some(address)
+                .find(|(name, _)| name.as_str() == "org.bluez.Device1")?;
+            let text = |key: &str| {
+                props
+                    .get(key)
+                    .and_then(|value| <&str>::try_from(value).ok())
+                    .map(str::to_owned)
+            };
+            Some(BluezDevice {
+                address: text("Address")?,
+                name: text("Name"),
+                path,
+            })
         })
-        .map(|(path, _)| path)
+        .collect())
+}
+
+/// D-Bus path of the BlueZ device with this address (`/org/bluez/hci0/dev_…`).
+async fn bluetooth_path(
+    connection: &zbus::Connection,
+    address: &str,
+) -> Result<OwnedObjectPath, String> {
+    bluez_devices(connection)
+        .await?
+        .into_iter()
+        .find(|device| device.address == address)
+        .map(|device| device.path)
         .ok_or_else(|| format!("BlueZ : appareil {address} introuvable"))
+}
+
+/// Address → announced name of the devices known to BlueZ; empty without BlueZ.
+async fn bluetooth_names() -> HashMap<String, String> {
+    let Ok(connection) = zbus::Connection::system().await else {
+        return HashMap::new();
+    };
+    bluez_devices(&connection)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|device| Some((device.address, device.name?)))
+        .collect()
 }
 
 async fn device_call<B>(

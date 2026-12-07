@@ -30,6 +30,8 @@ pub struct Endpoint {
     pub direction: Direction,
     /// `device.form-factor` of the node, otherwise of its device.
     pub form_factor: Option<String>,
+    /// ALSA profile of the node ("Stéréo analogique"), part of its original name.
+    pub profile_description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,6 +125,8 @@ pub fn parse(pw_dump: &str) -> Result<Vec<Device>, serde_json::Error> {
                 form_factor: text(&info.props, "device.form-factor")
                     .or(*device_form_factor)
                     .map(str::to_owned),
+                profile_description: text(&info.props, "device.profile.description")
+                    .map(str::to_owned),
             });
         }
     }
@@ -130,6 +134,32 @@ pub fn parse(pw_dump: &str) -> Result<Vec<Device>, serde_json::Error> {
     let mut devices: Vec<Device> = devices.into_iter().map(|(_, _, device)| device).collect();
     devices.sort_by(|a, b| (a.kind, &a.description).cmp(&(b.kind, &b.description)));
     Ok(devices)
+}
+
+/// The name WirePlumber gives without any rule of the application: the card name
+/// and the profile for ALSA, the name the device announces for Bluetooth
+/// (`bluetooth_names`: address → BlueZ `Name`).
+pub fn original_description(
+    device: &Device,
+    endpoint: &Endpoint,
+    bluetooth_names: &HashMap<String, String>,
+) -> Option<String> {
+    match device.kind {
+        Kind::Bluetooth => bluetooth_names
+            .get(&bluetooth_address(&device.name)?)
+            .cloned(),
+        _ => Some(format!(
+            "{} {}",
+            device.description,
+            endpoint.profile_description.as_ref()?
+        )),
+    }
+}
+
+/// "bluez_card.00_11_22_33_44_55" → "00:11:22:33:44:55"
+pub fn bluetooth_address(device_name: &str) -> Option<String> {
+    let address = device_name.strip_prefix("bluez_card.")?.replace('_', ":");
+    (address.len() == 17).then_some(address)
 }
 
 fn text<'a>(props: &'a HashMap<String, Value>, key: &str) -> Option<&'a str> {
@@ -239,6 +269,7 @@ mod tests {
                     description: "Arctis Nova Pro Stéréo analogique".into(),
                     direction: Direction::Output,
                     form_factor: None,
+                    profile_description: Some("Stéréo analogique".into()),
                 },
                 Endpoint {
                     node_name:
@@ -247,6 +278,7 @@ mod tests {
                     description: "Arctis Nova Pro Mono".into(),
                     direction: Direction::Input,
                     form_factor: None,
+                    profile_description: Some("Mono".into()),
                 },
             ]
         );
@@ -289,6 +321,7 @@ mod tests {
                 description: "alsa_output.x".into(),
                 direction: Direction::Output,
                 form_factor: None,
+                profile_description: None,
             }]
         );
     }
@@ -315,6 +348,76 @@ mod tests {
             devices[0].endpoints[0].form_factor.as_deref(),
             Some("speaker")
         );
+    }
+
+    #[test]
+    fn original_alsa_name_is_the_card_name_and_the_profile() {
+        // Nothing is renamed in the fixture: the original name is the current one.
+        let devices = parse(FIXTURE).unwrap();
+        let alsa: Vec<(&Device, &Endpoint)> = devices
+            .iter()
+            .filter(|d| d.kind != Kind::Bluetooth)
+            .flat_map(|d| d.endpoints.iter().map(move |e| (d, e)))
+            .collect();
+        assert_eq!(alsa.len(), 6);
+        for (device, endpoint) in alsa {
+            assert_eq!(
+                original_description(device, endpoint, &HashMap::new()).as_deref(),
+                Some(endpoint.description.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn original_name_of_a_renamed_alsa_output_and_without_profile() {
+        let json = r#"[
+          {"id": 1, "type": "PipeWire:Interface:Device",
+           "info": {"props": {"media.class": "Audio/Device", "device.name": "alsa_card.x",
+                              "device.description": "Arctis Nova Pro", "device.bus": "usb"}}},
+          {"id": 2, "type": "PipeWire:Interface:Node",
+           "info": {"props": {"media.class": "Audio/Sink", "node.name": "alsa_output.x",
+                              "node.description": "Casque", "device.id": 1,
+                              "device.profile.description": "Stéréo analogique"}}},
+          {"id": 3, "type": "PipeWire:Interface:Node",
+           "info": {"props": {"media.class": "Audio/Source", "node.name": "alsa_input.x",
+                              "device.id": 1}}}
+        ]"#;
+        let devices = parse(json).unwrap();
+        let (device, output, input) = (
+            &devices[0],
+            &devices[0].endpoints[0],
+            &devices[0].endpoints[1],
+        );
+        assert_eq!(
+            original_description(device, output, &HashMap::new()).as_deref(),
+            Some("Arctis Nova Pro Stéréo analogique")
+        );
+        assert_eq!(original_description(device, input, &HashMap::new()), None);
+    }
+
+    #[test]
+    fn original_bluetooth_name_is_the_announced_name() {
+        let devices = parse(FIXTURE).unwrap();
+        let speakers = device(&devices, "bluez_card.00_11_22_33_44_55");
+        let names = HashMap::from([("00:11:22:33:44:55".to_owned(), "SW-208".to_owned())]);
+        assert_eq!(
+            original_description(speakers, &speakers.endpoints[0], &names).as_deref(),
+            Some("SW-208")
+        );
+        // BlueZ absent or device unknown to it.
+        assert_eq!(
+            original_description(speakers, &speakers.endpoints[0], &HashMap::new()),
+            None
+        );
+    }
+
+    #[test]
+    fn reads_bluetooth_address() {
+        assert_eq!(
+            bluetooth_address("bluez_card.00_11_22_33_44_55").as_deref(),
+            Some("00:11:22:33:44:55")
+        );
+        assert_eq!(bluetooth_address("alsa_card.usb-x"), None);
     }
 
     #[test]
