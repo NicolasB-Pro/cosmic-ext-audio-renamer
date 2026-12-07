@@ -53,17 +53,16 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Coverage | **cargo-llvm-cov**, au moins **85 %** des lignes, sans `system.rs` ni `main.rs` ; mesuré et donné à chaque incrément, des tests ajoutés s'il descend en dessous | `system.rs` ne se teste pas sans PipeWire ni BlueZ ; l'interface se teste par `update` et `view` |
 | Lecture des fichiers existants | **`spa-json-dump`** (PipeWire, paquet `pipewire-bin` comme `pw-dump`) convertit le SPA-JSON en JSON, lu avec `serde_json` | Le vrai parseur de PipeWire, sans dépendance ni parseur écrit à la main |
 | Expressions régulières (`~` de WirePlumber) | **regex-lite** | Petite, rapide à compiler, suffisante pour des noms techniques |
-| Outil de tâches | **`just`** (`justfile`) : `check`, `validate`, `install`, `uninstall` | Comme le modèle officiel et les apps COSMIC |
+| Outil de tâches | **`just`** (`justfile`) : `check`, `validate`, `deb`, `install`, `uninstall` | Comme le modèle officiel et les apps COSMIC |
 | Profil `release` | `strip = true` (binaire de 33 Mo au lieu de 46) | `lto` mesuré sans gain |
 | Installation | **`just install`** dans `~/.local` (binaire, `.desktop`, icône, métadonnées AppStream), sans `sudo` ; `just uninstall` | Installer pour soi sans toucher au système |
 | Licence | **GPL-3.0-only** (`LICENSE`) | Comme les apps COSMIC de System76 |
+| Distribution | **Paquet `.deb`** avec **cargo-deb** (`just deb`, configuration dans `Cargo.toml`) ; pas de Flatpak | Dépendances déclarées ; Flatpak demanderait de sortir du bac à sable |
 | Format des règles | Fichier de WirePlumber 0.5 écrit en **JSON strict** (le SPA-JSON l'accepte) : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Le numéro 90 passe après les fichiers écrits à la main ; relu avec `serde_json`, sans parseur SPA-JSON |
 
 ### À décider (ne rien supposer, demander)
 
-| Sujet | Piste actuelle | Statut |
-|---|---|---|
-| Distribution | Paquet `.deb` avec `cargo-deb` (incrément 12) ; pas de Flatpak | Décidé, à faire |
+Rien pour l'instant. Un nouveau sujet ouvert s'ajoute ici, avec sa piste et son statut.
 
 ---
 
@@ -149,7 +148,7 @@ AudioRenamerCosmic/
 ├── docs/
 │   └── HISTORIQUE.md     # incréments déjà mergés
 ├── LICENSE               # GPL-3.0
-├── justfile              # check, validate, install, uninstall
+├── justfile              # check, validate, deb, install, uninstall
 ├── Cargo.toml, Cargo.lock, i18n.toml
 ├── res/                  # .desktop, métadonnées AppStream, icône (hicolor)
 ├── i18n/en/, i18n/fr/    # textes de l'interface (Fluent), anglais en repli
@@ -186,6 +185,6 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 à 11 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 12 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-12. Incrément 12 : paquet `.deb` avec `cargo-deb` (`just deb`), après le renommage du dépôt GitHub en `cosmic-ext-audio-renamer`.
+Aucun incrément n'est prévu. Prochaine étape possible : publier (pousser le dépôt sur GitHub, déposer le `.deb` comme version), seulement avec l'accord explicite de l'utilisateur.

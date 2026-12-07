@@ -48,6 +48,32 @@ L'application apparaît alors dans le lanceur. Pour la retirer :
 just uninstall
 ```
 
+### Paquet `.deb`
+
+Pour tout le système, dans `/usr`. Il faut [cargo-deb](https://github.com/kornelski/cargo-deb), une fois :
+
+```bash
+cargo install cargo-deb
+```
+
+Construire le paquet (`target/debian/cosmic-ext-audio-renamer_<version>_amd64.deb`) :
+
+```bash
+just deb
+```
+
+L'installer (il déclare ses dépendances : `pipewire-bin`, `wireplumber` 0.5 ou plus récent, et `bluez` en recommandé) :
+
+```bash
+sudo apt install ./target/debian/cosmic-ext-audio-renamer_0.1.0-1_amd64.deb
+```
+
+Si l'application est aussi installée dans `~/.local`, retirez d'abord cette version (`just uninstall`) : sinon, c'est elle que le lanceur ouvre. Si l'application était installée dans `~/.local` pendant que la session était ouverte, le lanceur peut garder l'ancienne icône en mémoire : fermez puis rouvrez la session. Une première installation n'a pas ce problème (vérifié : l'icône apparaît tout de suite). Pour retirer le paquet :
+
+```bash
+sudo apt remove cosmic-ext-audio-renamer
+```
+
 ## Commandes
 
 | Commande | Rôle |
@@ -61,6 +87,7 @@ just uninstall
 | `just` | Lister les commandes du `justfile` |
 | `just check` | Formatage, linter, tests et coverage (les quatre commandes ci-dessus) |
 | `just validate` | Vérifier le fichier `.desktop` et les métadonnées AppStream (`desktop-file-validate`, `appstreamcli`) |
+| `just deb` | Construire le paquet `.deb` dans `target/debian/` (il faut `cargo-deb`) |
 | `just install` | Compiler et installer dans `~/.local` : binaire, `.desktop`, icône, métadonnées |
 | `just uninstall` | Retirer ce que `just install` a copié |
 

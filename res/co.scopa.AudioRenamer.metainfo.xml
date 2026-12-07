@@ -37,7 +37,7 @@
       application officielle de COSMIC™ ni de System76.
     </p>
   </description>
-  <url type="homepage">https://github.com/NicolasB-Pro/AudioRenamer</url>
+  <url type="homepage">https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer</url>
   <launchable type="desktop-id">co.scopa.AudioRenamer.desktop</launchable>
   <developer id="co.scopa">
     <name>Nicolas B</name>

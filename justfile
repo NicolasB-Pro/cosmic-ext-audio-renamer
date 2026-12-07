@@ -29,6 +29,10 @@ validate:
     desktop-file-validate res/{{appid}}.desktop
     appstreamcli validate --no-net res/{{appid}}.metainfo.xml
 
+# Construit le paquet .deb (target/debian/) avec cargo-deb
+deb:
+    cargo deb
+
 # Installe dans ~/.local : binaire, .desktop, icône, métadonnées
 install: build-release
     install -Dm0755 target/release/{{name}} {{bin-dst}}
