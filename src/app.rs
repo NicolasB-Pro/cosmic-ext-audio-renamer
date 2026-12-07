@@ -153,11 +153,20 @@ impl cosmic::Application for App {
                 let Some((renames, bluetooth)) = self.pending() else {
                     return Task::none();
                 };
+                let expected = match &self.state {
+                    State::Done(
+                        Scan {
+                            devices: Ok(devices),
+                            ..
+                        },
+                        _,
+                    ) => rules::targets(devices),
+                    _ => Default::default(),
+                };
                 self.apply_error = None;
                 self.state = State::Applying;
-                return Task::perform(system::apply(rules::render(&renames), bluetooth), |r| {
-                    cosmic::Action::App(Message::Applied(r))
-                });
+                let apply = system::apply(rules::render(&renames), bluetooth, expected);
+                return Task::perform(apply, |r| cosmic::Action::App(Message::Applied(r)));
             }
             Message::Applied(result) => {
                 self.apply_error = result.err();

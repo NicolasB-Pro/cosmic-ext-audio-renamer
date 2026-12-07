@@ -4,7 +4,7 @@
 use crate::compat::{self, Probes, Report};
 use crate::devices::{self, Device};
 use crate::rules::{self, BluetoothChange, Renames};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use tokio::process::Command;
 use zbus::zvariant::{OwnedObjectPath, Value};
@@ -66,9 +66,14 @@ fn read_rules() -> Result<Renames, String> {
     }
 }
 
-/// Writes the rules file, changes the Bluetooth aliases, restarts WirePlumber, then
-/// reconnects the Bluetooth devices so that they take their new name.
-pub async fn apply(content: String, bluetooth: Vec<BluetoothChange>) -> Result<(), String> {
+/// Writes the rules file, changes the Bluetooth aliases, restarts WirePlumber,
+/// reconnects the Bluetooth devices so that they take their new name, then waits for
+/// the outputs and inputs present before (`expected` targets) to come back.
+pub async fn apply(
+    content: String,
+    bluetooth: Vec<BluetoothChange>,
+    expected: BTreeSet<String>,
+) -> Result<(), String> {
     write_rules(&content)?;
     let bluez = match bluetooth.is_empty() {
         true => None,
@@ -95,9 +100,22 @@ pub async fn apply(content: String, bluetooth: Vec<BluetoothChange>) -> Result<(
             device_call(connection, &path, "org.bluez.Device1", "Connect", &()).await?;
         }
     }
-    // Lets WirePlumber create the outputs and inputs again before the next scan.
-    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    wait_for(&expected).await;
     Ok(())
+}
+
+/// A Bluetooth device can take about twenty seconds to come back after WirePlumber
+/// restarted. Gives up after 30 s: the scan then shows what is there.
+async fn wait_for(expected: &BTreeSet<String>) {
+    for _ in 0..60 {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        if let Some(dump) = output("pw-dump", &[]).await
+            && let Ok(devices) = devices::parse(&dump)
+            && rules::all_back(expected, &devices)
+        {
+            return;
+        }
+    }
 }
 
 /// Writes a temporary file, then renames it: the rules file is never half written.

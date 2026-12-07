@@ -4,7 +4,7 @@
 
 use crate::devices::{Device, Direction, Endpoint, Kind, bluetooth_address};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Type of an output or an input: what WirePlumber calls `device.form-factor`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +98,20 @@ pub fn target(device: &Device, endpoint: &Endpoint) -> String {
         return format!("~{stable}.*");
     }
     endpoint.node_name.clone()
+}
+
+/// The targets of every output and input present.
+pub fn targets(devices: &[Device]) -> BTreeSet<String> {
+    devices
+        .iter()
+        .flat_map(|device| device.endpoints.iter().map(|e| target(device, e)))
+        .collect()
+}
+
+/// Every expected output and input is back (after WirePlumber restarted).
+/// New ones do not matter.
+pub fn all_back(expected: &BTreeSet<String>, devices: &[Device]) -> bool {
+    expected.is_subset(&targets(devices))
 }
 
 /// What to save for one output or input, from what the user typed.
@@ -344,6 +358,42 @@ mod tests {
             target(&device, &device.endpoints[0]),
             "alsa_output.usb-x.analog-stereo"
         );
+    }
+
+    #[test]
+    fn waits_until_every_output_and_input_is_back() {
+        let usb = Device {
+            name: "alsa_card.usb-x".into(),
+            description: "X".into(),
+            kind: Kind::Usb,
+            endpoints: vec![endpoint(
+                "alsa_output.usb-x.analog-stereo",
+                Direction::Output,
+            )],
+        };
+        let before = [speakers(), usb.clone()];
+        let expected = targets(&before);
+        assert_eq!(expected.len(), 3);
+
+        // The Bluetooth speakers are not back yet.
+        assert!(!all_back(&expected, std::slice::from_ref(&usb)));
+
+        // Back, with another profile suffix (".2"): same target.
+        let mut speakers = speakers();
+        speakers.endpoints[0].node_name = "bluez_output.00_11_22_33_44_55.2".into();
+        assert!(all_back(&expected, &[speakers.clone(), usb.clone()]));
+
+        // A device plugged in meanwhile does not block.
+        let new = Device {
+            name: "alsa_card.usb-y".into(),
+            description: "Y".into(),
+            kind: Kind::Usb,
+            endpoints: vec![endpoint(
+                "alsa_output.usb-y.analog-stereo",
+                Direction::Output,
+            )],
+        };
+        assert!(all_back(&expected, &[speakers, usb, new]));
     }
 
     #[test]
