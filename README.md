@@ -1,8 +1,8 @@
 # cosmic-ext-audio-renamer
 
-Renommer les appareils audio (Bluetooth, USB, HDMI, carte son interne), pour le bureau COSMIC™.
+Renomme les appareils audio (Bluetooth, USB, HDMI, carte son interne), pour le bureau COSMIC™.
 
-Des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 » peuvent devenir « Enceintes », avec l'icône d'une enceinte, dans les réglages du son.
+Des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 » peuvent devenir « Enceintes PC », avec l'icône d'une enceinte, dans les réglages du son de POP OS.
 
 Ce projet n'est pas une application officielle de COSMIC™ ni de System76.
 
