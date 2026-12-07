@@ -76,6 +76,8 @@ Rien pour l'instant. Un nouveau sujet ouvert s'ajoute ici, avec sa piste et son 
   1. Claude l'a testée (tests, `cargo fmt` et `cargo clippy` au vert, application lancée) ;
   2. l'utilisateur a **explicitement confirmé** que le résultat lui convient.
 - Ne jamais merger sans cette confirmation. Ne jamais pousser sans accord explicite.
+- Seule `main` est poussée sur GitHub (remote `origin`, en SSH) ; les branches d'incréments restent locales.
+- Les commits utilisent l'adresse noreply GitHub (`127855857+NicolasB-Pro@users.noreply.github.com`, réglée dans ce dépôt) : jamais d'adresse personnelle dans l'historique publié.
 - Un incrément mergé est déplacé dans [docs/HISTORIQUE.md](docs/HISTORIQUE.md), dans le commit de son merge.
 
 ### Avant de coder
@@ -187,4 +189,4 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 Les incréments 1 à 12 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-Aucun incrément n'est prévu. Prochaine étape possible : publier (pousser le dépôt sur GitHub, déposer le `.deb` comme version), seulement avec l'accord explicite de l'utilisateur.
+Le dépôt est publié sur GitHub : https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer (`main` et le tag `v0.1.0`). Aucun incrément n'est prévu.
