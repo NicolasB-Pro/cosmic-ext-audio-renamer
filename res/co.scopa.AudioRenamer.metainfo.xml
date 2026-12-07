@@ -3,21 +3,36 @@
   <id>co.scopa.AudioRenamer</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
-  <name>Renommer les appareils audio</name>
-  <summary>Renommer les sorties et entrées audio, pour le bureau COSMIC™</summary>
+  <name>Audio Device Renamer</name>
+  <name xml:lang="fr">Renommer les appareils audio</name>
+  <summary>Rename audio outputs and inputs, for the COSMIC™ desktop</summary>
+  <summary xml:lang="fr">Renommer les sorties et entrées audio, pour le bureau COSMIC™</summary>
   <description>
     <p>
+      Give your audio outputs and inputs a clear name and type: Bluetooth speakers
+      that announce themselves as a headset become “Speakers”, with a speaker icon,
+      in the sound settings.
+    </p>
+    <p xml:lang="fr">
       Donne un nom et un type clairs à vos sorties et entrées audio : des enceintes
       Bluetooth qui s'annoncent comme un casque deviennent « Enceintes », avec l'icône
       d'une enceinte, dans les réglages du son.
     </p>
     <ul>
-      <li>Appareils Bluetooth, USB, HDMI et carte son interne</li>
-      <li>Nom d'origine affiché, et « Rétablir » pour y revenir</li>
-      <li>Import des fichiers de règles WirePlumber écrits à la main</li>
-      <li>Un seul fichier de règles, sans droits administrateur</li>
+      <li>Bluetooth, USB and HDMI devices, and the internal sound card</li>
+      <li xml:lang="fr">Appareils Bluetooth, USB, HDMI et carte son interne</li>
+      <li>The original name is shown, and “Reset” goes back to it</li>
+      <li xml:lang="fr">Nom d'origine affiché, et « Rétablir » pour y revenir</li>
+      <li>Import of WirePlumber rules files written by hand</li>
+      <li xml:lang="fr">Import des fichiers de règles WirePlumber écrits à la main</li>
+      <li>A single rules file, without administrator rights</li>
+      <li xml:lang="fr">Un seul fichier de règles, sans droits administrateur</li>
     </ul>
     <p>
+      Needs PipeWire and WirePlumber 0.5 or later. This project is not an official
+      application of COSMIC™ or System76.
+    </p>
+    <p xml:lang="fr">
       Nécessite PipeWire et WirePlumber 0.5 ou plus récent. Ce projet n'est pas une
       application officielle de COSMIC™ ni de System76.
     </p>

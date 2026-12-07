@@ -46,9 +46,10 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | BlueZ (présence, alias, reconnexion) | **zbus** 5 (`default-features = false`, feature `tokio`) | D-Bus en Rust pur, déjà utilisé par COSMIC |
 | Relance de WirePlumber | `systemctl --user restart wireplumber` | Un seul appel |
 | Tâches en arrière-plan | **tokio** (features `process`, `time`) | Exécuteur de libcosmic ; `time` pour attendre le retour des sorties après la relance de WirePlumber |
-| Textes de l'interface | **i18n-embed** + **i18n-embed-fl** (Fluent), comme le modèle officiel ; français seul pour l'instant, dans `i18n/fr/` | Ajouter une langue sans toucher au code |
+| Textes de l'interface | **i18n-embed** + **i18n-embed-fl** (Fluent), comme le modèle officiel ; **anglais** (langue de repli, `i18n/en/`) et **français** (`i18n/fr/`) | Ajouter une langue sans toucher au code |
 | Langue du code | **Anglais**. Les termes métier ont leur équivalent FR ↔ EN dans [GLOSSARY.md](GLOSSARY.md) | — |
-| Langue des commits, des branches et de l'interface | **Français** | — |
+| Langue des commits et des branches | **Français** | — |
+| Langues de l'interface | **Anglais** (repli) et **français**, choisies selon la langue du système ; `.desktop` et métadonnées dans les deux | Utilisable hors des systèmes en français |
 | Coverage | **cargo-llvm-cov**, au moins **85 %** des lignes, sans `system.rs` ni `main.rs` ; mesuré et donné à chaque incrément, des tests ajoutés s'il descend en dessous | `system.rs` ne se teste pas sans PipeWire ni BlueZ ; l'interface se teste par `update` et `view` |
 | Lecture des fichiers existants | **`spa-json-dump`** (PipeWire, paquet `pipewire-bin` comme `pw-dump`) convertit le SPA-JSON en JSON, lu avec `serde_json` | Le vrai parseur de PipeWire, sans dépendance ni parseur écrit à la main |
 | Expressions régulières (`~` de WirePlumber) | **regex-lite** | Petite, rapide à compiler, suffisante pour des noms techniques |
@@ -62,7 +63,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 
 | Sujet | Piste actuelle | Statut |
 |---|---|---|
-| Distribution | Paquet `.deb` (`cargo-deb`) ou Flatpak (sandbox : accès à `pw-dump`, `systemctl`, `~/.config/wireplumber` à revoir) | À décider (incrément 11) |
+| Distribution | Paquet `.deb` avec `cargo-deb` (incrément 12) ; pas de Flatpak | Décidé, à faire |
 
 ---
 
@@ -134,7 +135,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 - Code **simple, lisible et efficace**.
 - Pas de fioriture, pas d'abstraction prématurée, pas d'improvisation.
 - Ne faire que ce que l'incrément demande, rien de plus.
-- Les textes de l'interface passent tous par `fl!()` et `i18n/fr/`.
+- Les textes de l'interface passent tous par `fl!()`, en anglais (`i18n/en/`) et en français (`i18n/fr/`) ; un test vérifie que les deux ont les mêmes textes et les mêmes variables.
 
 ---
 
@@ -151,7 +152,7 @@ AudioRenamerCosmic/
 ├── justfile              # check, validate, install, uninstall
 ├── Cargo.toml, Cargo.lock, i18n.toml
 ├── res/                  # .desktop, métadonnées AppStream, icône (hicolor)
-├── i18n/fr/              # textes de l'interface (Fluent)
+├── i18n/en/, i18n/fr/    # textes de l'interface (Fluent), anglais en repli
 ├── src/
 │   ├── main.rs           # lancement : langue, taille de la fenêtre ; tests du .desktop et des métadonnées
 │   ├── app/              # la fenêtre libcosmic
@@ -185,6 +186,6 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 à 10 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 11 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-11. Incrément 11 : distribution (`.deb` ou Flatpak), interface en anglais, et nom du dépôt à aligner sur le paquet.
+12. Incrément 12 : paquet `.deb` avec `cargo-deb` (`just deb`), après le renommage du dépôt GitHub en `cosmic-ext-audio-renamer`.

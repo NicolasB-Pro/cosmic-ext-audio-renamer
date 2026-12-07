@@ -6,6 +6,8 @@ Des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 » peuvent 
 
 Ce projet n'est pas une application officielle de COSMIC™ ni de System76.
 
+L'interface est en anglais et en français, selon la langue du système.
+
 ## Prérequis
 
 ### Pour utiliser l'application
