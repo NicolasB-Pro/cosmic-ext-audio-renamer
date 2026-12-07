@@ -2,6 +2,7 @@ mod app;
 mod compat;
 mod devices;
 mod i18n;
+mod rules;
 mod system;
 
 fn main() -> cosmic::iced::Result {

@@ -26,3 +26,26 @@ kind-internal = Carte son interne
 output = Sortie
 input = Entrée
 no-endpoint = Aucune sortie ni entrée active
+
+original-name = Nom d'origine
+reset = Rétablir
+form-factor-unchanged = Inchangé
+form-factor-speaker = Enceintes
+form-factor-portable = Enceinte portable
+form-factor-hifi = Chaîne hi-fi
+form-factor-hands-free = Kit mains libres
+form-factor-car = Voiture
+form-factor-headphone = Casque
+form-factor-headset = Casque-micro
+form-factor-tv = Écran / téléviseur
+form-factor-microphone = Micro
+form-factor-webcam = Webcam
+form-factor-internal = Carte son interne
+
+apply = Appliquer
+cancel = Annuler
+apply-title = Appliquer les modifications ?
+apply-body = WirePlumber va être relancé : le son sera coupé quelques secondes. Les appareils Bluetooth renommés seront reconnectés.
+applying = Application des modifications…
+apply-error = Les modifications n'ont pas toutes été appliquées : { $error }
+rules-error = Le fichier de règles de l'application est illisible, « Appliquer » est désactivé : { $error }

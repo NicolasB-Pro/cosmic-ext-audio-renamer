@@ -16,5 +16,10 @@ Si un nouveau terme apparaît, on l'ajoute ici avant de l'utiliser dans le code.
 | surnom | `nick` | Nom court donné par le pilote (par exemple le nom de l'écran en HDMI). On n'y touche pas. |
 | alias | `alias` | Nom d'un appareil Bluetooth dans BlueZ, montré dans le panneau Bluetooth. |
 | règle | `rule` | Une entrée du fichier de configuration de WirePlumber : `matches` (quel appareil) et `update-props` (ce qui change). |
+| renommage | `rename` (`Rename`, `Renames`) | Ce que l'utilisateur change sur une sortie ou une entrée : nom affiché et type. Enregistré dans le fichier de règles. |
+| cible | `target` | Valeur de `node.name` qu'une règle vise. Pour le Bluetooth, une expression régulière (`~bluez_output.00_11_….*`) qui garde la partie stable du nom. |
+| modification en attente | `edit` (`Edit`) | Ce qui est saisi dans la fenêtre, pas encore appliqué. |
+| appliquer | `apply` | Écrire le fichier de règles, changer l'alias BlueZ, relancer WirePlumber, reconnecter les appareils Bluetooth. |
+| rétablir | `reset` | Retirer le renommage d'une sortie ou d'une entrée : elle reprend son nom et son type d'origine au prochain « Appliquer ». |
 | compatibilité | `compat` (`Report`, `Status`) | Le résultat des vérifications du démarrage. |
 | recherche (des appareils) | `scan` (`Scan`) | La lecture du système au démarrage et sur « Actualiser ». |
