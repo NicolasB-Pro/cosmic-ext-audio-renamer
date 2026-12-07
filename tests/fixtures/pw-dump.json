@@ -260,6 +260,7 @@
       "props": {
         "node.name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
         "node.description": "HDMI Stéréo numérique (HDMI)",
+        "device.profile.description": "Stéréo numérique (HDMI)",
         "node.nick": "BenQ XL2411Z",
         "media.class": "Audio/Sink",
         "device.id": 63
@@ -273,6 +274,7 @@
       "props": {
         "node.name": "alsa_output.pci-0000_10_00.6.iec958-stereo",
         "node.description": "Family 17h/19h HD Audio Controller Stéréo numérique (IEC958)",
+        "device.profile.description": "Stéréo numérique (IEC958)",
         "node.nick": "ALC1220 Digital",
         "media.class": "Audio/Sink",
         "device.id": 45
@@ -286,6 +288,7 @@
       "props": {
         "node.name": "alsa_input.pci-0000_10_00.6.analog-stereo",
         "node.description": "Family 17h/19h HD Audio Controller Stéréo analogique",
+        "device.profile.description": "Stéréo analogique",
         "node.nick": "ALC1220 Analog",
         "media.class": "Audio/Source",
         "device.id": 45
@@ -299,6 +302,7 @@
       "props": {
         "node.name": "alsa_input.usb-046d_C922_Pro_Stream_Webcam_0000SERIAL-02.analog-stereo",
         "node.description": "Webcam C922 Pro Stéréo analogique",
+        "device.profile.description": "Stéréo analogique",
         "node.nick": "Webcam C922 Pro",
         "media.class": "Audio/Source",
         "device.id": 116
@@ -312,6 +316,7 @@
       "props": {
         "node.name": "alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo",
         "node.description": "Arctis Nova Pro Stéréo analogique",
+        "device.profile.description": "Stéréo analogique",
         "node.nick": "Arctis Nova Pro",
         "media.class": "Audio/Sink",
         "device.id": 64
@@ -325,6 +330,7 @@
       "props": {
         "node.name": "alsa_input.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.mono-fallback",
         "node.description": "Arctis Nova Pro Mono",
+        "device.profile.description": "Mono",
         "node.nick": "Arctis Nova Pro",
         "media.class": "Audio/Source",
         "device.id": 64

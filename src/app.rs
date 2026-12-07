@@ -3,7 +3,7 @@
 //! be renamed. "Apply" writes the rules and restarts WirePlumber.
 
 use crate::compat::{self, Report, Status};
-use crate::devices::{Device, Direction, Endpoint, Kind};
+use crate::devices::{self, Device, Direction, Endpoint, Kind};
 use crate::fl;
 use crate::rules::{self, BluetoothChange, FormFactor, Renames};
 use crate::system::{self, Scan};
@@ -37,6 +37,17 @@ struct Edit {
     /// As typed: trimmed only when saved. Empty: the original name.
     name: String,
     form_factor: Option<FormFactor>,
+    /// The name without any rule of the application (not edited), when known.
+    original: Option<String>,
+}
+
+impl Edit {
+    /// The original name, shown only when the current name differs from it.
+    fn original_to_show<'a>(&'a self, endpoint: &Endpoint) -> Option<&'a str> {
+        self.original
+            .as_deref()
+            .filter(|original| *original != endpoint.description)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -174,6 +185,7 @@ impl cosmic::Application for App {
                     report,
                     devices: Ok(devices),
                     rules,
+                    ..
                 },
                 edits,
             ) => self.device_list(report, devices, rules, edits),
@@ -316,9 +328,13 @@ impl App {
             None => default_icon.to_owned(),
         };
 
+        let placeholder = edit
+            .original
+            .clone()
+            .unwrap_or_else(|| fl!("original-name"));
         let name = {
             let target = target.clone();
-            widget::text_input(fl!("original-name"), edit.name.as_str())
+            widget::text_input(placeholder, edit.name.as_str())
                 .on_input(move |name| Message::NameChanged(target.clone(), name))
         };
         let selected = edit
@@ -338,12 +354,17 @@ impl App {
             .tooltip(fl!("reset"))
             .on_press(Message::Reset(target));
 
+        let original = edit
+            .original_to_show(endpoint)
+            .map(|original| widget::text::caption(fl!("original-name-line", name = original)));
+
         settings::item_row(vec![
             widget::icon::from_name(icon).size(24).icon().into(),
-            widget::column::with_capacity(2)
+            widget::column::with_capacity(3)
                 .spacing(cosmic::theme::spacing().space_xxxs)
                 .width(Length::Fill)
                 .push(name)
+                .push_maybe(original)
                 .push(widget::text::caption(format!(
                     "{direction} · {}",
                     endpoint.node_name
@@ -363,7 +384,8 @@ fn scan() -> Task<cosmic::Action<Message>> {
     })
 }
 
-/// Each output and input starts with its current name and its saved form factor.
+/// Each output and input starts with its current name, its saved form factor and
+/// its original name.
 fn initial_edits(scan: &Scan) -> Edits {
     let Ok(devices) = &scan.devices else {
         return Edits::new();
@@ -381,6 +403,11 @@ fn initial_edits(scan: &Scan) -> Edits {
                 let edit = Edit {
                     name: endpoint.description.clone(),
                     form_factor,
+                    original: devices::original_description(
+                        device,
+                        endpoint,
+                        &scan.bluetooth_names,
+                    ),
                 };
                 (target, edit)
             })
@@ -446,9 +473,9 @@ fn form_factor_name(form_factor: FormFactor) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::devices;
     use crate::rules::Rename;
     use cosmic::Application;
+    use std::collections::HashMap;
 
     const FIXTURE: &str = include_str!("../tests/fixtures/pw-dump.json");
     const ARCTIS: &str = "alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo";
@@ -467,6 +494,7 @@ mod tests {
             report: compatible(),
             devices: Ok(devices::parse(FIXTURE).unwrap()),
             rules,
+            bluetooth_names: HashMap::from([("00:11:22:33:44:55".to_owned(), "SW-208".to_owned())]),
         }
     }
 
@@ -636,6 +664,7 @@ mod tests {
             },
             devices: Ok(Vec::new()),
             rules: Ok(Renames::new()),
+            bluetooth_names: HashMap::new(),
         };
         let _ = app.update(Message::Scanned(incompatible));
         let _ = app.view();
@@ -645,6 +674,7 @@ mod tests {
             report: compatible(),
             devices: Err("pw-dump".into()),
             rules: Ok(Renames::new()),
+            bluetooth_names: HashMap::new(),
         };
         let _ = app.update(Message::Scanned(unreadable));
         let _ = app.view();
@@ -656,8 +686,68 @@ mod tests {
             },
             devices: Ok(Vec::new()),
             rules: Ok(Renames::new()),
+            bluetooth_names: HashMap::new(),
         };
         let _ = app.update(Message::Scanned(without_bluez));
+        let _ = app.view();
+    }
+
+    #[test]
+    fn the_original_name_is_shown_only_when_the_name_differs() {
+        let mut scan = scan_with(Ok(Renames::new()));
+        let Ok(devices) = &mut scan.devices else {
+            panic!("no device");
+        };
+        // The Arctis output was renamed "Casque"; the speakers keep their alias.
+        let arctis = devices
+            .iter_mut()
+            .flat_map(|d| d.endpoints.iter_mut())
+            .find(|e| e.node_name == ARCTIS)
+            .unwrap();
+        arctis.description = "Casque".into();
+        let devices = scan.devices.clone().unwrap();
+        let (mut app, _) = App::init(cosmic::Core::default(), ());
+        let _ = app.update(Message::Scanned(scan));
+        let State::Done(_, edits) = &app.state else {
+            panic!("scan not done");
+        };
+        let endpoint = |name: &str| {
+            devices
+                .iter()
+                .flat_map(|d| d.endpoints.iter())
+                .find(|e| e.node_name.starts_with(name))
+                .unwrap()
+                .clone()
+        };
+
+        assert_eq!(
+            edits[ARCTIS].original_to_show(&endpoint(ARCTIS)),
+            Some("Arctis Nova Pro Stéréo analogique")
+        );
+        // "Enceintes" (alias) differs from the announced name "SW-208".
+        assert_eq!(
+            edits[SPEAKERS].original_to_show(&endpoint("bluez_output")),
+            Some("SW-208")
+        );
+        // Not renamed: nothing more to show.
+        let mono = "alsa_input.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.mono-fallback";
+        assert_eq!(
+            edits[mono].original.as_deref(),
+            Some("Arctis Nova Pro Mono")
+        );
+        assert_eq!(edits[mono].original_to_show(&endpoint(mono)), None);
+        let _ = app.view();
+    }
+
+    #[test]
+    fn after_reset_the_field_is_empty_and_shows_the_original_name() {
+        let mut app = app_with(Ok(Renames::new()));
+        let _ = app.update(Message::Reset(SPEAKERS.into()));
+        let State::Done(_, edits) = &app.state else {
+            panic!("scan not done");
+        };
+        assert_eq!(edits[SPEAKERS].name, "");
+        assert_eq!(edits[SPEAKERS].original.as_deref(), Some("SW-208"));
         let _ = app.view();
     }
 

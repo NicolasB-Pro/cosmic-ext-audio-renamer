@@ -2,7 +2,7 @@
 //! "Apply". It is written in strict JSON, which SPA-JSON accepts, so that it can be
 //! read back with `serde_json`.
 
-use crate::devices::{Device, Direction, Endpoint, Kind};
+use crate::devices::{Device, Direction, Endpoint, Kind, bluetooth_address};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -180,12 +180,6 @@ fn alias(device: &Device, renames: &Renames) -> Option<String> {
         .find_map(|e| renames.get(&target(device, e))?.description.clone())
 }
 
-/// "bluez_card.00_11_22_33_44_55" → "00:11:22:33:44:55"
-pub fn bluetooth_address(device_name: &str) -> Option<String> {
-    let address = device_name.strip_prefix("bluez_card.")?.replace('_', ":");
-    (address.len() == 17).then_some(address)
-}
-
 #[derive(Serialize, Deserialize, Default)]
 struct File {
     #[serde(
@@ -303,6 +297,7 @@ mod tests {
             description: node_name.into(),
             direction,
             form_factor: None,
+            profile_description: None,
         }
     }
 
@@ -475,15 +470,6 @@ mod tests {
     #[test]
     fn rejects_a_file_that_is_not_json() {
         assert!(parse("monitor.alsa.rules = [ ]").is_err());
-    }
-
-    #[test]
-    fn reads_bluetooth_address() {
-        assert_eq!(
-            bluetooth_address("bluez_card.00_11_22_33_44_55").as_deref(),
-            Some("00:11:22:33:44:55")
-        );
-        assert_eq!(bluetooth_address("alsa_card.usb-x"), None);
     }
 
     #[test]

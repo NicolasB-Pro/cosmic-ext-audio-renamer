@@ -15,7 +15,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 
 1. Au démarrage, elle **vérifie la compatibilité** : PipeWire en marche, WirePlumber 0.5 ou plus récent, BlueZ (facultatif : sans lui, pas de Bluetooth).
 2. Elle **liste les appareils** par type, avec leurs sorties et leurs entrées.
-3. Pour chaque sortie ou entrée, on change le **nom** et le **type** (enceintes, casque, écran…), ce qui change l'icône. « Rétablir » remet les valeurs d'origine.
+3. Pour chaque sortie ou entrée, on change le **nom** et le **type** (enceintes, casque, écran…), ce qui change l'icône. Le **nom d'origine** est affiché quand il diffère. « Rétablir » remet les valeurs d'origine.
 4. « Appliquer » écrit **un seul fichier de règles** WirePlumber, qui appartient à l'application, met à jour l'**alias BlueZ** des appareils Bluetooth, relance WirePlumber et reconnecte les appareils Bluetooth.
 
 ### Ce qu'elle ne fait pas
@@ -173,8 +173,7 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 et 2 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 3 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-3. Incrément 3 : afficher le nom d'origine de chaque appareil (avant renommage).
 4. Incrément 4 : importer les fichiers de règles existants (en signalant les règles orphelines), puis proposer de les supprimer.
 5. Incrément 5 : installation (fichier `.desktop`, icône, métadonnées), et choix du mode de distribution.
