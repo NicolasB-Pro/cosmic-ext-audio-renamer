@@ -44,4 +44,11 @@ Ce fichier est importé par [CLAUDE.md](CLAUDE.md) : il est chargé au début de
 | 2026-12-07 | Désactiver un fichier existant | Renommé en `.conf.bak` (WirePlumber ne lit que les `.conf`, vérifié avec `pw-config`), au prochain « Appliquer », si la case est cochée ; possible seulement si aucune règle n'est non prise en charge et après l'import de ses règles | Réversible, sans outil en plus ; rien n'est perdu sans que l'utilisateur le voie |
 | 2026-12-07 | Lecture du SPA-JSON | `spa-json-dump`, fourni par PipeWire dans le même paquet que `pw-dump` | Le vrai parseur de PipeWire, sans dépendance |
 | 2026-12-07 | Expressions régulières | Crate `regex-lite` ; comme WirePlumber, une expression `~` est cherchée n'importe où dans le nom (pas ancrée) | Choisie parmi `regex-lite`, `regex` et une version écrite à la main |
+| 2026-12-07 | Outil de tâches | `just` (`justfile`) | Comme le modèle officiel et les apps COSMIC ; choisi parmi `just`, `Makefile` et un script |
+| 2026-12-07 | Installation | `just install` dans `~/.local` (binaire, `.desktop` avec `Exec` en chemin absolu, icône hicolor, métadonnées AppStream), sans `sudo` ; `just uninstall` ; vérifiés par `desktop-file-validate` et `appstreamcli` (`just validate`) | Installer pour soi sans toucher au système ; le lanceur trouve le binaire même si `~/.local/bin` n'est pas dans le PATH de la session |
+| 2026-12-07 | Distribution | Reportée à l'incrément 7 (`.deb` ou Flatpak) | Flatpak demande de revoir l'accès à `pw-dump`, `spa-json-dump`, `systemctl` et `~/.config/wireplumber` |
+| 2026-12-07 | Licence | GPL-3.0-only | Choisie par l'utilisateur parmi GPL-3.0-only, MPL-2.0 et MIT |
+| 2026-12-07 | Icône de l'application | SVG dessiné pour l'application (enceinte et étiquette sur fond bleu), sans le logo COSMIC | Les boutiques d'applications demandent une icône propre ; charte COSMIC™ |
+| 2026-12-07 | Icône USB du menu | `drive-harddisk-usb-symbolic` (le symbole USB) à la place de `drive-removable-media-symbolic` | Plus reconnaissable |
+| 2026-12-07 | Site du projet | https://github.com/NicolasB-Pro/AudioRenamer (dans les métadonnées AppStream) | Donné par l'utilisateur ; demandé par `appstreamcli` |
 | 2026-12-07 | Méthode | Petits incréments, une branche chacun, proposition validée avant le code, merge `--no-ff` après accord explicite | Comme Échelle |

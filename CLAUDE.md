@@ -52,14 +52,16 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Coverage | **cargo-llvm-cov**, au moins **85 %** des lignes, sans `system.rs` ni `main.rs` ; mesuré et donné à chaque incrément, des tests ajoutés s'il descend en dessous | `system.rs` ne se teste pas sans PipeWire ni BlueZ ; l'interface se teste par `update` et `view` |
 | Lecture des fichiers existants | **`spa-json-dump`** (PipeWire, paquet `pipewire-bin` comme `pw-dump`) convertit le SPA-JSON en JSON, lu avec `serde_json` | Le vrai parseur de PipeWire, sans dépendance ni parseur écrit à la main |
 | Expressions régulières (`~` de WirePlumber) | **regex-lite** | Petite, rapide à compiler, suffisante pour des noms techniques |
+| Outil de tâches | **`just`** (`justfile`) : `check`, `validate`, `install`, `uninstall` | Comme le modèle officiel et les apps COSMIC |
+| Installation | **`just install`** dans `~/.local` (binaire, `.desktop`, icône, métadonnées AppStream), sans `sudo` ; `just uninstall` | Installer pour soi sans toucher au système |
+| Licence | **GPL-3.0-only** (`LICENSE`) | Comme les apps COSMIC de System76 |
 | Format des règles | Fichier de WirePlumber 0.5 écrit en **JSON strict** (le SPA-JSON l'accepte) : `~/.config/wireplumber/wireplumber.conf.d/90-cosmic-ext-audio-renamer.conf` | Le numéro 90 passe après les fichiers écrits à la main ; relu avec `serde_json`, sans parseur SPA-JSON |
 
 ### À décider (ne rien supposer, demander)
 
 | Sujet | Piste actuelle | Statut |
 |---|---|---|
-| Installation | `.desktop`, icône, `cargo install`, paquet `.deb` ou Flatpak | À décider |
-| Outil de tâches | `cargo` seul pour l'instant ; `just` (utilisé par les apps COSMIC) si les commandes se multiplient | À décider |
+| Distribution | Paquet `.deb` (`cargo-deb`) ou Flatpak (sandbox : accès à `pw-dump`, `systemctl`, `~/.config/wireplumber` à revoir) | À décider (incrément 7) |
 
 ---
 
@@ -144,10 +146,13 @@ AudioRenamerCosmic/
 ├── README.md             # installation, prérequis, toutes les commandes
 ├── docs/
 │   └── HISTORIQUE.md     # incréments déjà mergés
+├── LICENSE               # GPL-3.0
+├── justfile              # check, validate, install, uninstall
 ├── Cargo.toml, Cargo.lock, i18n.toml
+├── res/                  # .desktop, métadonnées AppStream, icône (hicolor)
 ├── i18n/fr/              # textes de l'interface (Fluent)
 ├── src/
-│   ├── main.rs           # lancement : langue, taille de la fenêtre
+│   ├── main.rs           # lancement : langue, taille de la fenêtre ; tests du .desktop et des métadonnées
 │   ├── app.rs            # la fenêtre libcosmic : états, messages, vues
 │   ├── compat.rs         # compatibilité (pur, testé)
 │   ├── import.rs         # fichiers écrits à la main : import, règles orphelines (pur, testé)
@@ -175,6 +180,6 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 ## 7. Prochaines étapes
 
-Les incréments 1 à 5 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
+Les incréments 1 à 6 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-6. Incrément 6 : installation (fichier `.desktop`, icône, métadonnées), et choix du mode de distribution.
+7. Incrément 7 : distribution (`.deb` ou Flatpak), et nom du dépôt à aligner sur le paquet.

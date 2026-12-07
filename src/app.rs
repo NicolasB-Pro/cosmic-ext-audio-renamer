@@ -736,7 +736,7 @@ fn kind_name(kind: Kind) -> String {
 fn kind_icon(kind: Kind) -> &'static str {
     match kind {
         Kind::Bluetooth => "bluetooth-symbolic",
-        Kind::Usb => "drive-removable-media-symbolic",
+        Kind::Usb => "drive-harddisk-usb-symbolic",
         Kind::Hdmi => "video-display-symbolic",
         Kind::Internal => "audio-card-symbolic",
     }
