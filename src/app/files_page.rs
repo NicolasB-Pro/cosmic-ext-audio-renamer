@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The page "Existing files": the rules files written by hand, what can be
 //! imported from them, and whether they can be disabled.
 

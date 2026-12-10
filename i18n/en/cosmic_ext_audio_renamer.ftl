@@ -89,3 +89,5 @@ bluez-error = BlueZ: { $error }
 restart-failed = restarting WirePlumber failed: { $error }
 bluetooth-not-found = BlueZ: device { $address } not found
 bluez-call-failed = BlueZ { $method }: { $error }
+about = About
+repository = Repository

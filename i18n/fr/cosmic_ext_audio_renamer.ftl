@@ -1,4 +1,4 @@
-app-title = Renommer les appareils audio
+app-title = Audio Device Renamer
 refresh = Actualiser
 
 scanning = Recherche des appareils audio…
@@ -89,3 +89,5 @@ bluez-error = BlueZ : { $error }
 restart-failed = la relance de WirePlumber a échoué : { $error }
 bluetooth-not-found = BlueZ : appareil { $address } introuvable
 bluez-call-failed = BlueZ { $method } : { $error }
+about = À propos
+repository = Dépôt

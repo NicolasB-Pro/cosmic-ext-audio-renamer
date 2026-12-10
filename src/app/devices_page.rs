@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The page of one kind of device: its outputs and inputs, with their name, type
 //! and "Reset".
 

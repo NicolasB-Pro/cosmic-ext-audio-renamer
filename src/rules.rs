@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The rules file of the application: one WirePlumber file, written in whole at each
 //! "Apply". It is written in strict JSON, which SPA-JSON accepts, so that it can be
 //! read back with `serde_json`.

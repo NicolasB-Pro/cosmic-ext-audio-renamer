@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Translations: the `fl!()` macro reads the strings in `i18n/<language>/`.
 
 use i18n_embed::{

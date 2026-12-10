@@ -1,6 +1,6 @@
 [package]
 name = "cosmic-ext-audio-renamer"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Rename audio devices (Bluetooth, USB, HDMI), for the COSMIC™ desktop"
 license = "GPL-3.0-only"
@@ -21,7 +21,7 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic.git"
 rev = "9db0f26883cc82fc8e9e2802d1e4aed656361531"
-features = ["wgpu"]
+features = ["wgpu", "about"]
 
 [profile.release]
 strip = true
@@ -34,7 +34,7 @@ license-file = ["LICENSE", "0"]
 extended-description = """\
 Give your audio outputs and inputs a clear name and type (Bluetooth, USB, HDMI, \
 internal sound card). Writes a single WirePlumber rules file, without \
-administrator rights. Not an official application of COSMIC or System76."""
+administrator rights. Not an official application of COSMIC™ or System76."""
 section = "sound"
 priority = "optional"
 depends = "$auto, pipewire-bin, wireplumber (>= 0.5)"

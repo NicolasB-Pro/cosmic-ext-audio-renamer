@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Rules files written by hand in `wireplumber.conf.d/`: what the application can
 //! take over (import), what it ignores, and whether the file can then be disabled.
 //!
