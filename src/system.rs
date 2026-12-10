@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Calls to the system: commands and D-Bus. Kept apart so that `compat` and
 //! `devices` stay pure functions, tested without PipeWire.
 
@@ -405,6 +407,11 @@ where
         .await
         .map(|_| ())
         .map_err(|e| fl!("bluez-call-failed", method = method, error = e.to_string()))
+}
+
+/// Opens an address in the browser of the desktop (`xdg-open`).
+pub async fn open_url(url: String) {
+    let _ = Command::new("xdg-open").arg(url).status().await;
 }
 
 /// Standard output of a command that succeeded, `None` otherwise (missing or failed).

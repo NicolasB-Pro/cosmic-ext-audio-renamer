@@ -4,7 +4,6 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <name>Audio Device Renamer</name>
-  <name xml:lang="fr">Renommer les appareils audio</name>
   <summary>Rename audio outputs and inputs, for the COSMIC™ desktop</summary>
   <summary xml:lang="fr">Renommer les sorties et entrées audio, pour le bureau COSMIC™</summary>
   <description>
@@ -43,10 +42,20 @@
     <name>Nicolas B</name>
   </developer>
   <provides>
+    <id>com.system76.CosmicApplication</id>
     <binary>cosmic-ext-audio-renamer</binary>
   </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-10"/>
     <release version="0.1.0" date="2026-12-07"/>
   </releases>
 </component>

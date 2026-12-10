@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Audio devices read from the JSON printed by `pw-dump`.
 //!
 //! A device is a sound card (ALSA) or a Bluetooth device (BlueZ). Its endpoints are

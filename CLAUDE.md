@@ -41,7 +41,7 @@ Exemple : des enceintes Bluetooth qui s'annoncent comme « Casque audio SW-208 �
 | Domaine | Choix | Raison |
 |---|---|---|
 | Langage | **Rust** (édition 2024) | — |
-| Interface | **libcosmic**, fixé à un commit (dépendance git, fonctions par défaut + `wgpu`) | L'application ressemble aux autres apps COSMIC et suit le thème |
+| Interface | **libcosmic**, fixé à un commit (dépendance git, fonctions par défaut + `wgpu` + `about`) | L'application ressemble aux autres apps COSMIC et suit le thème |
 | Lecture des appareils | **`pw-dump`** (JSON lu avec `serde` + `serde_json`) | Pas de C à compiler, code simple |
 | BlueZ (présence, alias, reconnexion) | **zbus** 5 (`default-features = false`, feature `tokio`) | D-Bus en Rust pur, déjà utilisé par COSMIC |
 | Relance de WirePlumber | `systemctl --user restart wireplumber` | Un seul appel |
@@ -189,4 +189,7 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 Les incréments 1 à 12 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-Le dépôt est publié sur GitHub : https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer (`main` et le tag `v0.1.0`). Aucun incrément n'est prévu.
+Le dépôt est publié sur GitHub : https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer (`main` et le tag `v0.1.0`).
+
+13. Incrément 13 : conformité avec COSMIC Orbit et le modèle `cosmic-app-template` (™, métadonnées AppStream, page « À propos », marge de l'icône, en-têtes SPDX, version 0.2.0).
+14. Plus tard, avec l'accord de l'utilisateur : publier la version 0.2.0, puis demander l'ajout au catalogue COSMIC Orbit.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The COSMIC window: a scan at startup (and on "Refresh"), then either what is
 //! missing on the system or the audio devices, one page per kind in the menu on the
 //! left. Their outputs and inputs can be renamed; "Apply" writes the rules and
@@ -46,6 +48,10 @@ pub struct App {
     imported: BTreeSet<String>,
     /// The files to disable (`.conf.bak`) at the next "Apply".
     to_disable: BTreeSet<String>,
+    /// Name, icon, version, license and repository, from `Cargo.toml`.
+    about: widget::about::About,
+    /// The "About" panel is open.
+    about_shown: bool,
 }
 
 enum State {
@@ -91,6 +97,9 @@ pub enum Message {
     Applied(Result<(), String>),
     Import(String),
     DisableChanged(String, bool),
+    ToggleAbout,
+    CloseAbout,
+    OpenUrl(String),
 }
 
 impl cosmic::Application for App {
@@ -131,6 +140,8 @@ impl cosmic::Application for App {
             reports: Vec::new(),
             imported: BTreeSet::new(),
             to_disable: BTreeSet::new(),
+            about: about(),
+            about_shown: false,
         };
         let title = match app.core.main_window_id() {
             Some(id) => app.set_window_title(fl!("app-title"), id),
@@ -159,7 +170,19 @@ impl cosmic::Application for App {
             .on_press_maybe(matches!(self.state, State::Done(..)).then_some(Message::Refresh));
         let apply = widget::button::suggested(fl!("apply"))
             .on_press_maybe(self.changes().is_some().then_some(Message::Apply));
-        vec![refresh.into(), apply.into()]
+        let about = widget::button::icon(widget::icon::from_name("help-about-symbolic"))
+            .tooltip(fl!("about"))
+            .on_press(Message::ToggleAbout);
+        vec![refresh.into(), about.into(), apply.into()]
+    }
+
+    /// The "About" panel, opened from the header.
+    fn context_drawer(&self) -> widget::ContextDrawer<'_, Message> {
+        widget::context_drawer(
+            widget::about(&self.about, |url| Message::OpenUrl(url.to_owned())),
+            Message::CloseAbout,
+        )
+        .title(fl!("about"))
     }
 
     fn dialog(&self) -> Option<Element<'_, Message>> {
@@ -266,6 +289,17 @@ impl cosmic::Application for App {
                     }
                 }
                 self.imported.insert(name);
+            }
+            Message::ToggleAbout => {
+                self.about_shown = !self.about_shown;
+                self.core.set_show_context(self.about_shown);
+            }
+            Message::CloseAbout => {
+                self.about_shown = false;
+                self.core.set_show_context(false);
+            }
+            Message::OpenUrl(url) => {
+                return Task::perform(system::open_url(url), |_| cosmic::Action::None);
             }
             Message::DisableChanged(name, disable) => {
                 let allowed = self
@@ -429,6 +463,18 @@ fn labelled<'a>(label: String, value: String) -> Element<'a, Message> {
         .push(widget::text::caption(label).font(cosmic::font::bold()))
         .push(widget::text::caption(value))
         .into()
+}
+
+/// The "About" panel: everything comes from `Cargo.toml`, nothing to keep up to date.
+fn about() -> widget::about::About {
+    const ICON: &[u8] =
+        include_bytes!("../../res/icons/hicolor/scalable/apps/co.scopa.AudioRenamer.svg");
+    widget::about::About::default()
+        .name(fl!("app-title"))
+        .icon(widget::icon::from_svg_bytes(ICON))
+        .version(env!("CARGO_PKG_VERSION"))
+        .license(env!("CARGO_PKG_LICENSE"))
+        .links([(fl!("repository"), env!("CARGO_PKG_REPOSITORY"))])
 }
 
 fn scan() -> Task<cosmic::Action<Message>> {

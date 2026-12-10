@@ -67,7 +67,7 @@ just deb
 L'installer (il déclare ses dépendances : `pipewire-bin`, `wireplumber` 0.5 ou plus récent, et `bluez` en recommandé) :
 
 ```bash
-sudo apt install ./target/debian/cosmic-ext-audio-renamer_0.1.0-1_amd64.deb
+sudo apt install ./target/debian/cosmic-ext-audio-renamer_0.2.0-1_amd64.deb
 ```
 
 Si l'application est aussi installée dans `~/.local`, retirez d'abord cette version (`just uninstall`) : sinon, c'est elle que le lanceur ouvre. Si l'application était installée dans `~/.local` pendant que la session était ouverte, le lanceur peut garder l'ancienne icône en mémoire : fermez puis rouvrez la session. Une première installation n'a pas ce problème (vérifié : l'icône apparaît tout de suite). Pour retirer le paquet :

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Tests of the window: the application is driven through `update` and `view`,
 //! without a window.
 
@@ -145,7 +147,7 @@ fn an_unreadable_rules_file_disables_apply() {
 fn apply_asks_for_confirmation_then_scans_again() {
     let mut app = app_with(Ok(Renames::new()));
     type_name(&mut app, ARCTIS, "Casque");
-    assert_eq!(app.header_end().len(), 2);
+    assert_eq!(app.header_end().len(), 3);
 
     let _ = app.update(Message::Apply);
     assert!(app.dialog().is_some());
@@ -564,6 +566,44 @@ fn the_files_page_shows_rules_already_renamed_and_unsupported_types() {
     assert!(!app.reports[2].can_disable());
     open_files_page(&mut app);
     let _ = app.view();
+}
+
+#[test]
+fn the_about_panel_opens_and_closes() {
+    let mut app = app_with(Ok(Renames::new()));
+    assert!(!app.about_shown);
+    let _ = app.update(Message::ToggleAbout);
+    assert!(app.about_shown);
+    let _ = app.context_drawer();
+    let _ = app.update(Message::ToggleAbout);
+    assert!(!app.about_shown);
+
+    let _ = app.update(Message::ToggleAbout);
+    let _ = app.update(Message::CloseAbout);
+    assert!(!app.about_shown);
+    assert_eq!(app.header_end().len(), 3);
+}
+
+#[test]
+fn the_about_panel_shows_what_cargo_toml_says() {
+    let (app, _) = App::init(cosmic::Core::default(), ());
+    let about = format!("{:?}", app.about);
+    for value in [
+        env!("CARGO_PKG_VERSION"),
+        env!("CARGO_PKG_LICENSE"),
+        env!("CARGO_PKG_REPOSITORY"),
+    ] {
+        assert!(about.contains(value), "{value} missing from {about}");
+    }
+}
+
+#[test]
+fn opening_a_link_changes_nothing_in_the_window() {
+    let mut app = app_with(Ok(Renames::new()));
+    type_name(&mut app, ARCTIS, "Casque");
+    let _ = app.update(Message::OpenUrl(env!("CARGO_PKG_REPOSITORY").into()));
+    assert!(app.pending().is_some());
+    assert!(matches!(app.state, State::Done(..)));
 }
 
 #[test]

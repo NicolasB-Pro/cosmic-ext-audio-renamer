@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Checks that the system has what the application needs: PipeWire running,
 //! WirePlumber 0.5 or later (configuration files in SPA-JSON, not Lua scripts),
 //! and BlueZ for the Bluetooth devices.
