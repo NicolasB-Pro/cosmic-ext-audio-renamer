@@ -72,4 +72,5 @@ Ce fichier est importé par [CLAUDE.md](CLAUDE.md) : il est chargé au début de
 | 2026-12-10 | En-têtes SPDX | `// SPDX-License-Identifier: GPL-3.0-only` en tête de chaque fichier source | Convention du modèle et de la GPL |
 | 2026-12-10 | Version 0.2.0 | Numéro passé à 0.2.0 à la fin de l'incrément 13 ; la publication reste une étape à part, avec l'accord de l'utilisateur | Nouvelles fonctions depuis la 0.1.0 (page « À propos ») |
 | 2026-12-10 | Nom de l'application | « Audio Device Renamer » dans toutes les langues (titre de la fenêtre, « À propos », lanceur, métadonnées) ; seuls le commentaire et la description sont traduits ; remplace le nom français « Renommer les appareils audio » de la décision « Langues (avec l'anglais) » | Choisi par l'utilisateur : un seul nom d'application |
+| 2026-12-10 | Publication de la 0.2.0 | `main` poussée, tag `v0.2.0`, version GitHub « 0.2.0 » créée avec `gh` et son `.deb` ; texte des nouveautés en anglais | Une version par numéro, chacune avec son paquet |
 | 2026-12-07 | Méthode | Petits incréments, une branche chacun, proposition validée avant le code, merge `--no-ff` après accord explicite | Comme Échelle |

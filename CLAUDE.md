@@ -189,6 +189,6 @@ Les décisions sont dans [DECISIONS.md](DECISIONS.md), importé ci-dessous. Chaq
 
 Les incréments 1 à 13 sont mergés : voir [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
-Le dépôt est publié sur GitHub : https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer (`main` et le tag `v0.1.0`).
+Le dépôt est publié sur GitHub : https://github.com/NicolasB-Pro/cosmic-ext-audio-renamer. Versions publiées, chacune avec son `.deb` : `v0.1.0` et `v0.2.0` (la plus récente).
 
-Plus tard, avec l'accord de l'utilisateur : publier la version 0.2.0, puis demander l'ajout au catalogue COSMIC Orbit.
+Plus tard, avec l'accord de l'utilisateur : demander l'ajout au catalogue COSMIC Orbit (formulaire https://orbit.system76.com/contribute/, qui ouvre une demande sur GitHub).
